@@ -1,0 +1,76 @@
+import { z } from "zod";
+
+export const prioritySchema = z.enum(["low", "medium", "high"]);
+
+export const goalStatusSchema = z.enum([
+  "not_started",
+  "active",
+  "completed",
+  "paused",
+  "archived",
+]);
+
+export const taskStatusSchema = z.enum(["pending", "completed"]);
+
+export const habitRecurrenceSchema = z.enum([
+  "daily",
+  "weekdays",
+  "weekly",
+  "custom",
+]);
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters long."),
+});
+
+export const signupSchema = loginSchema.extend({
+  fullName: z
+    .string()
+    .trim()
+    .min(1, "Please enter your name.")
+    .max(100, "Name is too long."),
+});
+
+export const profileUpdateSchema = z.object({
+  full_name: z.string().trim().max(100).nullable().optional(),
+  timezone: z.string().trim().min(1),
+  daily_task_capacity: z.number().int().min(1).max(50),
+});
+
+export const taskCreateSchema = z.object({
+  title: z.string().trim().min(1, "Task title is required.").max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+  scheduled_date: z.string().nullable().optional(),
+  scheduled_time: z.string().nullable().optional(),
+  duration_minutes: z.number().int().positive().max(1440).nullable().optional(),
+  priority: prioritySchema.default("medium"),
+  category_id: z.string().uuid().nullable().optional(),
+  goal_id: z.string().uuid().nullable().optional(),
+  milestone_id: z.string().uuid().nullable().optional(),
+  notes: z.string().trim().max(5000).nullable().optional(),
+});
+
+export const goalCreateSchema = z.object({
+  title: z.string().trim().min(1, "Goal title is required.").max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+  category_id: z.string().uuid().nullable().optional(),
+  start_date: z.string().nullable().optional(),
+  target_date: z.string().nullable().optional(),
+  priority: prioritySchema.default("medium"),
+  status: goalStatusSchema.default("active"),
+  notes: z.string().trim().max(5000).nullable().optional(),
+});
+
+export const inboxItemCreateSchema = z.object({
+  text: z.string().trim().min(1, "Please enter a thought or task.").max(2000),
+  type: z.string().trim().min(1).default("note"),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type SignupInput = z.infer<typeof signupSchema>;
+export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
+export type GoalCreateInput = z.infer<typeof goalCreateSchema>;
+export type InboxItemCreateInput = z.infer<typeof inboxItemCreateSchema>;

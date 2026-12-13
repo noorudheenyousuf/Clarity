@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { QuickCaptureFab } from "@/components/features/quick-capture-fab";
+import { ClarityProvider } from "@/components/features/clarity-provider";
 
 const ALL_NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -46,7 +47,8 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
   };
 
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
+    <ClarityProvider>
+      <div className="flex min-h-dvh bg-background text-foreground">
       {/* Desktop / Tablet Sidebar (all 7 sections) */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
@@ -239,6 +241,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
           );
         })}
       </nav>
-    </div>
+      </div>
+    </ClarityProvider>
   );
 }

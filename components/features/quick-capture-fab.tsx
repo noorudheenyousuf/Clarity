@@ -1,16 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Plus, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
+import { taskCreateSchema } from "@/lib/domain/schemas";
+import { useClarity } from "@/components/features/clarity-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { inboxItemCreateSchema } from "@/lib/domain/schemas";
+import type { Priority } from "@/types";
 
 export function QuickCaptureFab() {
+  const { todayStr, categories, createTask } = useClarity();
   const [open, setOpen] = React.useState(false);
-  const [text, setText] = React.useState("");
+  const [title, setTitle] = React.useState("");
+  const [scheduleToday, setScheduleToday] = React.useState(true);
+  const [priority, setPriority] = React.useState<Priority>("medium");
+  const [categoryId, setCategoryId] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = React.useState(false);
 
   React.useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -22,23 +28,36 @@ export function QuickCaptureFab() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
-    const parsed = inboxItemCreateSchema.safeParse({ text, type: "note" });
+    const parsed = taskCreateSchema.safeParse({
+      title,
+      scheduled_date: scheduleToday ? todayStr : null,
+      priority,
+      category_id: categoryId || null,
+    });
+
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Please enter a thought or task.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Please enter a task title."
+      );
       return;
     }
 
-    // Phase 2/5 will persist Quick Capture directly to Tasks / Inbox in Supabase.
-    setSavedNotice(true);
-    setText("");
-    setTimeout(() => {
-      setSavedNotice(false);
+    setSubmitting(true);
+    try {
+      await createTask(parsed.data);
+      setTitle("");
+      setPriority("medium");
+      setCategoryId("");
       setOpen(false);
-    }, 900);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save task.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -65,7 +84,7 @@ export function QuickCaptureFab() {
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="quick-capture-title" className="text-base font-semibold">
-                Quick Capture
+                Quick Capture Task
               </h2>
               <Button
                 variant="ghost"
@@ -77,25 +96,66 @@ export function QuickCaptureFab() {
               </Button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="space-y-3" noValidate>
               <Input
                 autoFocus
-                placeholder="Capture a thought, task, or idea..."
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                aria-label="Quick capture text"
+                placeholder="What needs to be done?"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                aria-label="Quick capture task title"
               />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <select
+                  aria-label="Quick capture priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as Priority)}
+                  className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="high">High priority</option>
+                  <option value="medium">Medium priority</option>
+                  <option value="low">Low priority</option>
+                </select>
+
+                <select
+                  aria-label="Quick capture category"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="">No category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={scheduleToday}
+                  onChange={(e) => setScheduleToday(e.target.checked)}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                <span>Schedule for Today</span>
+              </label>
+
               {error && <p className="text-xs text-danger">{error}</p>}
-              {savedNotice && (
-                <p className="text-xs text-success">
-                  Validated! Persistence activates in Phase 2 &amp; Phase 5.
-                </p>
-              )}
+
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setOpen(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setOpen(false)}
+                  disabled={submitting}
+                >
                   Cancel
                 </Button>
-                <Button type="submit">Save</Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Save task
+                </Button>
               </div>
             </form>
           </div>

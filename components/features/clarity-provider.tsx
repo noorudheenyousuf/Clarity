@@ -11,9 +11,33 @@ import {
   updateTaskRecord,
   type ClaritySnapshot,
 } from "@/lib/db/clarity-store";
+import {
+  archiveOrDeleteGoalRecord,
+  createCategoryRecord,
+  createGoalRecord,
+  createMilestoneRecord,
+  linkTaskToGoalRecord,
+  reorderMilestoneRecord,
+  softDeleteCategoryRecord,
+  softDeleteMilestoneRecord,
+  toggleMilestoneCompleteRecord,
+  updateGoalRecord,
+} from "@/lib/db/clarity-goals-store";
 import { getTodayDateString } from "@/lib/domain/dates";
-import type { TaskCreateInput } from "@/lib/domain/schemas";
-import type { Category, Goal, Profile, Task, TaskReschedule } from "@/types";
+import type {
+  CategoryCreateInput,
+  GoalCreateInput,
+  MilestoneCreateInput,
+  TaskCreateInput,
+} from "@/lib/domain/schemas";
+import type {
+  Category,
+  Goal,
+  Milestone,
+  Profile,
+  Task,
+  TaskReschedule,
+} from "@/types";
 
 interface ClarityContextValue {
   loading: boolean;
@@ -22,6 +46,7 @@ interface ClarityContextValue {
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
+  milestones: Milestone[];
   tasks: Task[];
   reschedules: TaskReschedule[];
   todayStr: string;
@@ -37,6 +62,25 @@ interface ClarityContextValue {
   ) => Promise<void>;
   archiveTask: (taskId: string) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
+  createGoal: (input: GoalCreateInput) => Promise<Goal>;
+  updateGoal: (goalId: string, updates: Partial<GoalCreateInput>) => Promise<void>;
+  archiveGoal: (goalId: string) => Promise<void>;
+  deleteGoal: (goalId: string) => Promise<void>;
+  createMilestone: (input: MilestoneCreateInput) => Promise<void>;
+  toggleMilestoneComplete: (milestone: Milestone) => Promise<void>;
+  reorderMilestone: (
+    milestoneId: string,
+    direction: "up" | "down",
+    goalId: string
+  ) => Promise<void>;
+  deleteMilestone: (milestoneId: string) => Promise<void>;
+  linkTaskToGoal: (
+    taskId: string,
+    goalId: string | null,
+    milestoneId?: string | null
+  ) => Promise<void>;
+  createCategory: (input: CategoryCreateInput) => Promise<void>;
+  deleteCategory: (categoryId: string) => Promise<void>;
 }
 
 const ClarityContext = React.createContext<ClarityContextValue | null>(null);
@@ -120,6 +164,104 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     [snapshot]
   );
 
+  const createGoal = React.useCallback(
+    async (input: GoalCreateInput) => {
+      if (!snapshot) throw new Error("Data is still loading.");
+      const res = await createGoalRecord(input, snapshot);
+      setSnapshot(res.snapshot);
+      return res.goal;
+    },
+    [snapshot]
+  );
+
+  const updateGoal = React.useCallback(
+    async (goalId: string, updates: Partial<GoalCreateInput>) => {
+      if (!snapshot) return;
+      setSnapshot(await updateGoalRecord(goalId, updates, snapshot));
+    },
+    [snapshot]
+  );
+
+  const archiveGoal = React.useCallback(
+    async (goalId: string) => {
+      if (!snapshot) return;
+      setSnapshot(await archiveOrDeleteGoalRecord(goalId, "archive", snapshot));
+    },
+    [snapshot]
+  );
+
+  const deleteGoal = React.useCallback(
+    async (goalId: string) => {
+      if (!snapshot) return;
+      setSnapshot(await archiveOrDeleteGoalRecord(goalId, "delete", snapshot));
+    },
+    [snapshot]
+  );
+
+  const createMilestone = React.useCallback(
+    async (input: MilestoneCreateInput) => {
+      if (!snapshot) return;
+      setSnapshot(await createMilestoneRecord(input, snapshot));
+    },
+    [snapshot]
+  );
+
+  const toggleMilestoneComplete = React.useCallback(
+    async (milestone: Milestone) => {
+      if (!snapshot) return;
+      setSnapshot(await toggleMilestoneCompleteRecord(milestone, snapshot));
+    },
+    [snapshot]
+  );
+
+  const reorderMilestone = React.useCallback(
+    async (milestoneId: string, direction: "up" | "down", goalId: string) => {
+      if (!snapshot) return;
+      setSnapshot(
+        await reorderMilestoneRecord(milestoneId, direction, goalId, snapshot)
+      );
+    },
+    [snapshot]
+  );
+
+  const deleteMilestone = React.useCallback(
+    async (milestoneId: string) => {
+      if (!snapshot) return;
+      setSnapshot(await softDeleteMilestoneRecord(milestoneId, snapshot));
+    },
+    [snapshot]
+  );
+
+  const linkTaskToGoal = React.useCallback(
+    async (
+      taskId: string,
+      goalId: string | null,
+      milestoneId: string | null = null
+    ) => {
+      if (!snapshot) return;
+      setSnapshot(
+        await linkTaskToGoalRecord(taskId, goalId, milestoneId, snapshot)
+      );
+    },
+    [snapshot]
+  );
+
+  const createCategory = React.useCallback(
+    async (input: CategoryCreateInput) => {
+      if (!snapshot) return;
+      setSnapshot(await createCategoryRecord(input, snapshot));
+    },
+    [snapshot]
+  );
+
+  const deleteCategory = React.useCallback(
+    async (categoryId: string) => {
+      if (!snapshot) return;
+      setSnapshot(await softDeleteCategoryRecord(categoryId, snapshot));
+    },
+    [snapshot]
+  );
+
   const timezone = snapshot?.profile?.timezone ?? null;
   const todayStr = getTodayDateString(timezone);
   const dailyCapacity = snapshot?.profile?.daily_task_capacity ?? 5;
@@ -131,6 +273,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     profile: snapshot?.profile ?? null,
     categories: snapshot?.categories ?? [],
     goals: snapshot?.goals ?? [],
+    milestones: snapshot?.milestones ?? [],
     tasks: snapshot?.tasks ?? [],
     reschedules: snapshot?.reschedules ?? [],
     todayStr,
@@ -142,6 +285,17 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     rescheduleTask,
     archiveTask,
     deleteTask,
+    createGoal,
+    updateGoal,
+    archiveGoal,
+    deleteGoal,
+    createMilestone,
+    toggleMilestoneComplete,
+    reorderMilestone,
+    deleteMilestone,
+    linkTaskToGoal,
+    createCategory,
+    deleteCategory,
   };
 
   return (

@@ -12,6 +12,7 @@ import {
   Target,
 } from "lucide-react";
 import { formatDisplayDate, getGreeting } from "@/lib/domain/dates";
+import { calculateGoalProgress } from "@/lib/domain/goals";
 import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
 import { getSuggestedGoalTasks } from "@/lib/domain/suggestions";
 import { useClarity } from "@/components/features/clarity-provider";
@@ -37,6 +38,7 @@ export function HomeDashboard() {
     profile,
     categories,
     goals,
+    milestones,
     tasks,
     reschedules,
     todayStr,
@@ -358,26 +360,58 @@ export function HomeDashboard() {
                 <CardContent className="flex items-center justify-between gap-3 py-5">
                   <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
                     <Target className="h-4 w-4 text-primary" />
-                    <span>No active goals yet. Goals will be managed in Phase 3.</span>
+                    <span>No active goals yet. Create one in Goals.</span>
                   </div>
+                  <Link
+                    href="/goals"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Create goal
+                  </Link>
                 </CardContent>
               </Card>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {activeGoals.map((goal) => (
-                  <Card key={goal.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">
-                        <BidiText text={goal.title} />
-                      </CardTitle>
-                      {goal.target_date && (
-                        <CardDescription className="text-xs">
-                          Target: {formatDisplayDate(goal.target_date)}
-                        </CardDescription>
-                      )}
-                    </CardHeader>
-                  </Card>
-                ))}
+                {activeGoals.map((goal) => {
+                  const gProgress = calculateGoalProgress(
+                    goal.id,
+                    milestones,
+                    tasks
+                  );
+                  return (
+                    <Link key={goal.id} href={`/goals/${goal.id}`}>
+                      <Card className="h-full transition-colors hover:bg-subtle">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">
+                            <BidiText text={goal.title} />
+                          </CardTitle>
+                          {goal.target_date && (
+                            <CardDescription className="text-xs">
+                              Target: {formatDisplayDate(goal.target_date)}
+                            </CardDescription>
+                          )}
+                        </CardHeader>
+                        <CardContent className="space-y-1.5 pt-0">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>
+                              {gProgress.completedMilestones}/
+                              {gProgress.totalMilestones} milestones
+                            </span>
+                            <span className="font-medium text-foreground">
+                              {gProgress.percentage}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
+                            <div
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${gProgress.percentage}%` }}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>

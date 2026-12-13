@@ -1,12 +1,20 @@
 import { createSupabaseBrowserClient } from "@/lib/db/supabase/client";
 import { DEFAULT_CATEGORIES } from "@/lib/domain/categories";
 import type { TaskCreateInput } from "@/lib/domain/schemas";
-import type { Category, Goal, Profile, Task, TaskReschedule } from "@/types";
+import type {
+  Category,
+  Goal,
+  Milestone,
+  Profile,
+  Task,
+  TaskReschedule,
+} from "@/types";
 
 export interface ClaritySnapshot {
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
+  milestones: Milestone[];
   tasks: Task[];
   reschedules: TaskReschedule[];
   storageMode: "supabase" | "local";
@@ -15,11 +23,11 @@ export interface ClaritySnapshot {
 const LOCAL_STORAGE_KEY = "clarity_local_store_v1";
 const LOCAL_USER_ID = "00000000-0000-0000-0000-000000000001";
 
-function nowIso(): string {
+export function nowIso(): string {
   return new Date().toISOString();
 }
 
-function createUuid(): string {
+export function createUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
@@ -62,6 +70,7 @@ function createInitialLocalSnapshot(): ClaritySnapshot {
       deleted_at: null,
     })),
     goals: [],
+    milestones: [],
     tasks: [],
     reschedules: [],
   };
@@ -112,45 +121,58 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     return readLocalSnapshot();
   }
 
-  const [profileRes, categoriesRes, goalsRes, tasksRes, reschedulesRes] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .maybeSingle(),
-      supabase
-        .from("categories")
-        .select("*")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("tasks")
-        .select("*")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("task_reschedules")
-        .select("*")
-        .eq("user_id", user.id)
-        .is("deleted_at", null)
-        .order("at", { ascending: false }),
-    ]);
+  const [
+    profileRes,
+    categoriesRes,
+    goalsRes,
+    milestonesRes,
+    tasksRes,
+    reschedulesRes,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    supabase
+      .from("categories")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("goals")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("milestones")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("order", { ascending: true }),
+    supabase
+      .from("tasks")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("task_reschedules")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("at", { ascending: false }),
+  ]);
 
   return {
     storageMode: "supabase",
     profile: (profileRes.data as Profile | null) ?? null,
     categories: (categoriesRes.data as Category[] | null) ?? [],
     goals: (goalsRes.data as Goal[] | null) ?? [],
+    milestones: (milestonesRes.data as Milestone[] | null) ?? [],
     tasks: (tasksRes.data as Task[] | null) ?? [],
     reschedules: (reschedulesRes.data as TaskReschedule[] | null) ?? [],
   };

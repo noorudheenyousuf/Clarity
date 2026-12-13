@@ -69,8 +69,23 @@ export const inboxItemCreateSchema = z.object({
   type: z.string().trim().min(1).default("note"),
 });
 
+export const milestoneCreateSchema = z.object({
+  goal_id: z.string().uuid(),
+  title: z.string().trim().min(1, "Milestone title is required.").max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+});
+
+export const categoryCreateSchema = z.object({
+  name: z.string().trim().min(1, "Category name is required.").max(60),
+  color: z
+    .string()
+    .regex(/^#[0-9A-Fa-f]{6}$/, "Please pick a valid hex color."),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
 export type GoalCreateInput = z.infer<typeof goalCreateSchema>;
 export type InboxItemCreateInput = z.infer<typeof inboxItemCreateSchema>;
+export type MilestoneCreateInput = z.infer<typeof milestoneCreateSchema>;
+export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;

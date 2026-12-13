@@ -14,6 +14,8 @@ interface TaskFormDialogProps {
   onClose: () => void;
   task?: Task | null;
   defaultDate?: string | null;
+  defaultGoalId?: string | null;
+  defaultMilestoneId?: string | null;
 }
 
 export function TaskFormDialog({
@@ -21,6 +23,8 @@ export function TaskFormDialog({
   onClose,
   task,
   defaultDate = null,
+  defaultGoalId = null,
+  defaultMilestoneId = null,
 }: TaskFormDialogProps) {
   const { categories, createTask, updateTask } = useClarity();
   const isEditing = Boolean(task);
@@ -87,6 +91,8 @@ export function TaskFormDialog({
       duration_minutes: parsedDuration,
       priority,
       category_id: categoryId || null,
+      goal_id: task ? task.goal_id : defaultGoalId,
+      milestone_id: task ? task.milestone_id : defaultMilestoneId,
       notes: notes.trim() || null,
     };
 

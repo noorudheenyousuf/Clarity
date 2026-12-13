@@ -23,16 +23,25 @@ import {
   toggleMilestoneCompleteRecord,
   updateGoalRecord,
 } from "@/lib/db/clarity-goals-store";
+import {
+  createInboxItemRecord,
+  markInboxItemConvertedRecord,
+  softDeleteInboxItemRecord,
+  toggleArchiveInboxItemRecord,
+  updateInboxItemRecord,
+} from "@/lib/db/clarity-inbox-store";
 import { getTodayDateString } from "@/lib/domain/dates";
 import type {
   CategoryCreateInput,
   GoalCreateInput,
+  InboxItemCreateInput,
   MilestoneCreateInput,
   TaskCreateInput,
 } from "@/lib/domain/schemas";
 import type {
   Category,
   Goal,
+  InboxItem,
   Milestone,
   Profile,
   Task,
@@ -49,6 +58,7 @@ interface ClarityContextValue {
   milestones: Milestone[];
   tasks: Task[];
   reschedules: TaskReschedule[];
+  inboxItems: InboxItem[];
   todayStr: string;
   dailyCapacity: number;
   refresh: () => Promise<void>;
@@ -81,21 +91,32 @@ interface ClarityContextValue {
   ) => Promise<void>;
   createCategory: (input: CategoryCreateInput) => Promise<void>;
   deleteCategory: (categoryId: string) => Promise<void>;
+  createInboxItem: (input: InboxItemCreateInput) => Promise<void>;
+  updateInboxItem: (itemId: string, text: string) => Promise<void>;
+  toggleArchiveInboxItem: (itemId: string, archived: boolean) => Promise<void>;
+  markInboxItemConverted: (itemId: string, convertedTo: string) => Promise<void>;
+  deleteInboxItem: (itemId: string) => Promise<void>;
 }
 
 const ClarityContext = React.createContext<ClarityContextValue | null>(null);
 
 export function ClarityProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = React.useState<ClaritySnapshot | null>(null);
+  const snapshotRef = React.useRef<ClaritySnapshot | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const commitSnapshot = React.useCallback((next: ClaritySnapshot | null) => {
+    snapshotRef.current = next;
+    setSnapshot(next);
+  }, []);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await loadClaritySnapshot();
-      setSnapshot(data);
+      commitSnapshot(data);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load your Clarity data."
@@ -103,7 +124,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [commitSnapshot]);
 
   React.useEffect(() => {
     void refresh();
@@ -111,125 +132,134 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
 
   const createTask = React.useCallback(
     async (input: TaskCreateInput) => {
-      if (!snapshot) throw new Error("Data is still loading.");
-      const res = await createTaskRecord(input, snapshot);
-      setSnapshot(res.snapshot);
+      const current = snapshotRef.current;
+      if (!current) throw new Error("Data is still loading.");
+      const res = await createTaskRecord(input, current);
+      commitSnapshot(res.snapshot);
       return res.task;
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const updateTask = React.useCallback(
     async (taskId: string, updates: Partial<TaskCreateInput>) => {
-      if (!snapshot) return;
-      const next = await updateTaskRecord(taskId, updates, snapshot);
-      setSnapshot(next);
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await updateTaskRecord(taskId, updates, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const toggleTaskComplete = React.useCallback(
     async (task: Task) => {
-      if (!snapshot) return;
-      const next = await toggleTaskCompleteRecord(task, snapshot);
-      setSnapshot(next);
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await toggleTaskCompleteRecord(task, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const rescheduleTask = React.useCallback(
     async (task: Task, toDate: string, toTime: string | null = task.scheduled_time) => {
-      if (!snapshot) return;
-      const next = await rescheduleTaskRecord(task, toDate, toTime, snapshot);
-      setSnapshot(next);
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await rescheduleTaskRecord(task, toDate, toTime, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const archiveTask = React.useCallback(
     async (taskId: string) => {
-      if (!snapshot) return;
-      const next = await archiveTaskRecord(taskId, snapshot);
-      setSnapshot(next);
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await archiveTaskRecord(taskId, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const deleteTask = React.useCallback(
     async (taskId: string) => {
-      if (!snapshot) return;
-      const next = await softDeleteTaskRecord(taskId, snapshot);
-      setSnapshot(next);
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await softDeleteTaskRecord(taskId, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const createGoal = React.useCallback(
     async (input: GoalCreateInput) => {
-      if (!snapshot) throw new Error("Data is still loading.");
-      const res = await createGoalRecord(input, snapshot);
-      setSnapshot(res.snapshot);
+      const current = snapshotRef.current;
+      if (!current) throw new Error("Data is still loading.");
+      const res = await createGoalRecord(input, current);
+      commitSnapshot(res.snapshot);
       return res.goal;
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const updateGoal = React.useCallback(
     async (goalId: string, updates: Partial<GoalCreateInput>) => {
-      if (!snapshot) return;
-      setSnapshot(await updateGoalRecord(goalId, updates, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await updateGoalRecord(goalId, updates, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const archiveGoal = React.useCallback(
     async (goalId: string) => {
-      if (!snapshot) return;
-      setSnapshot(await archiveOrDeleteGoalRecord(goalId, "archive", snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await archiveOrDeleteGoalRecord(goalId, "archive", current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const deleteGoal = React.useCallback(
     async (goalId: string) => {
-      if (!snapshot) return;
-      setSnapshot(await archiveOrDeleteGoalRecord(goalId, "delete", snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await archiveOrDeleteGoalRecord(goalId, "delete", current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const createMilestone = React.useCallback(
     async (input: MilestoneCreateInput) => {
-      if (!snapshot) return;
-      setSnapshot(await createMilestoneRecord(input, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await createMilestoneRecord(input, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const toggleMilestoneComplete = React.useCallback(
     async (milestone: Milestone) => {
-      if (!snapshot) return;
-      setSnapshot(await toggleMilestoneCompleteRecord(milestone, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await toggleMilestoneCompleteRecord(milestone, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const reorderMilestone = React.useCallback(
     async (milestoneId: string, direction: "up" | "down", goalId: string) => {
-      if (!snapshot) return;
-      setSnapshot(
-        await reorderMilestoneRecord(milestoneId, direction, goalId, snapshot)
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await reorderMilestoneRecord(milestoneId, direction, goalId, current)
       );
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const deleteMilestone = React.useCallback(
     async (milestoneId: string) => {
-      if (!snapshot) return;
-      setSnapshot(await softDeleteMilestoneRecord(milestoneId, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await softDeleteMilestoneRecord(milestoneId, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const linkTaskToGoal = React.useCallback(
@@ -238,28 +268,80 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
       goalId: string | null,
       milestoneId: string | null = null
     ) => {
-      if (!snapshot) return;
-      setSnapshot(
-        await linkTaskToGoalRecord(taskId, goalId, milestoneId, snapshot)
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await linkTaskToGoalRecord(taskId, goalId, milestoneId, current)
       );
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const createCategory = React.useCallback(
     async (input: CategoryCreateInput) => {
-      if (!snapshot) return;
-      setSnapshot(await createCategoryRecord(input, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await createCategoryRecord(input, current));
     },
-    [snapshot]
+    [commitSnapshot]
   );
 
   const deleteCategory = React.useCallback(
     async (categoryId: string) => {
-      if (!snapshot) return;
-      setSnapshot(await softDeleteCategoryRecord(categoryId, snapshot));
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await softDeleteCategoryRecord(categoryId, current));
     },
-    [snapshot]
+    [commitSnapshot]
+  );
+
+  const createInboxItem = React.useCallback(
+    async (input: InboxItemCreateInput) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await createInboxItemRecord(input, current));
+    },
+    [commitSnapshot]
+  );
+
+  const updateInboxItem = React.useCallback(
+    async (itemId: string, text: string) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await updateInboxItemRecord(itemId, text, current));
+    },
+    [commitSnapshot]
+  );
+
+  const toggleArchiveInboxItem = React.useCallback(
+    async (itemId: string, archived: boolean) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await toggleArchiveInboxItemRecord(itemId, archived, current)
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const markInboxItemConverted = React.useCallback(
+    async (itemId: string, convertedTo: string) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await markInboxItemConvertedRecord(itemId, convertedTo, current)
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const deleteInboxItem = React.useCallback(
+    async (itemId: string) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await softDeleteInboxItemRecord(itemId, current));
+    },
+    [commitSnapshot]
   );
 
   const timezone = snapshot?.profile?.timezone ?? null;
@@ -276,6 +358,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     milestones: snapshot?.milestones ?? [],
     tasks: snapshot?.tasks ?? [],
     reschedules: snapshot?.reschedules ?? [],
+    inboxItems: snapshot?.inboxItems ?? [],
     todayStr,
     dailyCapacity,
     refresh,
@@ -296,6 +379,11 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     linkTaskToGoal,
     createCategory,
     deleteCategory,
+    createInboxItem,
+    updateInboxItem,
+    toggleArchiveInboxItem,
+    markInboxItemConverted,
+    deleteInboxItem,
   };
 
   return (

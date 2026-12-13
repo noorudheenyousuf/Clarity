@@ -4,6 +4,7 @@ import type { TaskCreateInput } from "@/lib/domain/schemas";
 import type {
   Category,
   Goal,
+  InboxItem,
   Milestone,
   Profile,
   Task,
@@ -17,6 +18,7 @@ export interface ClaritySnapshot {
   milestones: Milestone[];
   tasks: Task[];
   reschedules: TaskReschedule[];
+  inboxItems: InboxItem[];
   storageMode: "supabase" | "local";
 }
 
@@ -73,6 +75,7 @@ function createInitialLocalSnapshot(): ClaritySnapshot {
     milestones: [],
     tasks: [],
     reschedules: [],
+    inboxItems: [],
   };
 }
 
@@ -128,6 +131,7 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     milestonesRes,
     tasksRes,
     reschedulesRes,
+    inboxRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -165,6 +169,12 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
       .eq("user_id", user.id)
       .is("deleted_at", null)
       .order("at", { ascending: false }),
+    supabase
+      .from("inbox_items")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
   ]);
 
   return {
@@ -175,6 +185,7 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     milestones: (milestonesRes.data as Milestone[] | null) ?? [],
     tasks: (tasksRes.data as Task[] | null) ?? [],
     reschedules: (reschedulesRes.data as TaskReschedule[] | null) ?? [],
+    inboxItems: (inboxRes.data as InboxItem[] | null) ?? [],
   };
 }
 

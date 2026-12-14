@@ -16,12 +16,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center justify-between px-4 py-4 sm:px-6">
+      <header className="flex items-center justify-between bg-primary px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 text-primary-foreground sm:px-6">
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-foreground/15 text-sm font-bold text-primary-foreground">
             C
           </div>
-          <span className="text-lg font-semibold tracking-tight">Clarity</span>
+          <span className="text-lg font-semibold tracking-tight text-primary-foreground">
+            Clarity
+          </span>
         </div>
         <ThemeToggle compact />
       </header>

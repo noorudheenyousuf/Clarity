@@ -127,16 +127,18 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
         {/* Mobile Top Header (with Profile Menu for Insights & Settings) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-card px-4 py-2.5 md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-primary bg-primary px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 text-primary-foreground md:hidden">
           <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-foreground/15 text-xs font-bold text-primary-foreground">
               C
             </div>
-            <span className="text-base font-semibold">Clarity</span>
+            <span className="text-base font-semibold text-primary-foreground">
+              Clarity
+            </span>
           </Link>
 
           <div className="flex items-center gap-2">
-            <HeaderSunThemeToggle />
+            <HeaderSunThemeToggle variant="onPrimary" />
 
             <div className="relative">
               <button
@@ -145,7 +147,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
                 aria-expanded={profileMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Profile and more options"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-subtle text-foreground hover:bg-surface"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
               >
                 <User className="h-4 w-4" />
               </button>
@@ -153,7 +155,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
             {profileMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-card p-2"
+                className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-card p-2 text-foreground"
               >
                 <div className="border-b border-border px-3 py-2">
                   <p className="truncate text-sm font-medium">

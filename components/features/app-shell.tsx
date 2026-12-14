@@ -20,7 +20,10 @@ import {
   ThemeToggle,
 } from "@/components/features/theme-toggle";
 import { QuickCaptureFab } from "@/components/features/quick-capture-fab";
-import { ClarityProvider } from "@/components/features/clarity-provider";
+import {
+  ClarityProvider,
+  useClarity,
+} from "@/components/features/clarity-provider";
 
 const ALL_NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -36,12 +39,19 @@ const MOBILE_BOTTOM_NAV = ALL_NAV_ITEMS.slice(0, 5);
 
 interface AppShellProps {
   children: React.ReactNode;
-  userEmail?: string | null;
-  userName?: string | null;
 }
 
-export function AppShell({ children, userEmail, userName }: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
+  return (
+    <ClarityProvider>
+      <AppShellInner>{children}</AppShellInner>
+    </ClarityProvider>
+  );
+}
+
+function AppShellInner({ children }: AppShellProps) {
   const pathname = usePathname();
+  const { userEmail, userName } = useClarity();
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
 
   const isActive = (href: string) => {
@@ -50,8 +60,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
   };
 
   return (
-    <ClarityProvider>
-      <div className="flex min-h-dvh bg-background text-foreground">
+    <div className="flex min-h-dvh bg-background text-foreground">
       {/* Desktop / Tablet Sidebar (all 7 sections) */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
@@ -74,6 +83,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
               <Link
                 key={href}
                 href={href}
+                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors",
@@ -237,9 +247,10 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
             <Link
               key={href}
               href={href}
+              prefetch={true}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors",
+                "flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-transform active:scale-95",
                 active
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
@@ -251,7 +262,6 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
           );
         })}
       </nav>
-      </div>
-    </ClarityProvider>
+    </div>
   );
 }

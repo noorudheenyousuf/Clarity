@@ -12,6 +12,8 @@ import type {
 } from "@/types";
 
 export interface ClaritySnapshot {
+  userEmail: string | null;
+  userName: string | null;
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
@@ -48,6 +50,8 @@ function createInitialLocalSnapshot(): ClaritySnapshot {
       : "UTC";
 
   return {
+    userEmail: null,
+    userName: null,
     storageMode: "local",
     profile: {
       id: createUuid(),
@@ -177,7 +181,15 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
       .order("created_at", { ascending: false }),
   ]);
 
+  const userEmail = user.email ?? null;
+  const userName =
+    (user.user_metadata?.full_name as string | undefined) ??
+    (user.user_metadata?.name as string | undefined) ??
+    null;
+
   return {
+    userEmail,
+    userName,
     storageMode: "supabase",
     profile: (profileRes.data as Profile | null) ?? null,
     categories: (categoriesRes.data as Category[] | null) ?? [],

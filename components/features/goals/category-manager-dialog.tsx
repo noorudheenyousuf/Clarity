@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { categoryCreateSchema } from "@/lib/domain/schemas";
 import { useClarity } from "@/components/features/clarity-provider";
 import { Badge } from "@/components/ui/badge";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -58,31 +59,14 @@ export function CategoryManagerDialog({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="category-manager-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-4 sm:items-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <BottomSheetDialog
+      open={open}
+      onClose={onClose}
+      title="Manage Categories"
+      titleId="category-manager-title"
+      closeLabel="Close category manager"
     >
-      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="category-manager-title" className="text-lg font-semibold">
-            Manage Categories
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close category manager"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <form onSubmit={handleAdd} className="mb-4 space-y-3" noValidate>
+      <form onSubmit={handleAdd} className="mb-4 space-y-3" noValidate>
           {error && (
             <p className="rounded-xl border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
               {error}
@@ -156,7 +140,6 @@ export function CategoryManagerDialog({
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+    </BottomSheetDialog>
   );
 }

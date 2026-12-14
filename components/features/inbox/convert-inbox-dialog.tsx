@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useClarity } from "@/components/features/clarity-provider";
 import { BidiText } from "@/components/ui/bidi-text";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { InboxItem, Priority } from "@/types";
@@ -111,33 +112,18 @@ export function ConvertInboxDialog({ item, onClose }: ConvertInboxDialogProps) {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="convert-inbox-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-4 sm:items-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <BottomSheetDialog
+      open={Boolean(item)}
+      onClose={onClose}
+      title="Convert Inbox Item"
+      titleId="convert-inbox-title"
+      closeLabel="Close convert dialog"
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="convert-inbox-title" className="text-lg font-semibold">
-            Convert Inbox Item
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close convert dialog"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <p className="mb-3 rounded-xl border border-border bg-subtle p-2.5 text-xs text-muted-foreground">
-          <BidiText text={item.text} />
-        </p>
+      {item && (
+        <>
+          <p className="mb-3 rounded-xl border border-border bg-subtle p-2.5 text-xs text-muted-foreground">
+            <BidiText text={item.text} />
+          </p>
 
         <form onSubmit={handleConvert} className="space-y-3" noValidate>
           {error && (
@@ -260,7 +246,8 @@ export function ConvertInboxDialog({ item, onClose }: ConvertInboxDialogProps) {
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </BottomSheetDialog>
   );
 }

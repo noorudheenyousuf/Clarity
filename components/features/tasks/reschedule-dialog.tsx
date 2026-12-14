@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, History, Loader2, X } from "lucide-react";
+import { Calendar, History, Loader2 } from "lucide-react";
 import { addDaysToDateString, formatDisplayDate } from "@/lib/domain/dates";
 import { useClarity } from "@/components/features/clarity-provider";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BidiText } from "@/components/ui/bidi-text";
@@ -53,33 +54,18 @@ export function RescheduleDialog({ task, onClose }: RescheduleDialogProps) {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reschedule-dialog-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-4 sm:items-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <BottomSheetDialog
+      open={Boolean(task)}
+      onClose={onClose}
+      title="Reschedule Task"
+      titleId="reschedule-dialog-title"
+      closeLabel="Close reschedule dialog"
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="reschedule-dialog-title" className="text-lg font-semibold">
-            Reschedule Task
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close reschedule dialog"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <p className="mb-4 text-sm text-muted-foreground">
-          <BidiText text={task.title} />
-        </p>
+      {task && (
+        <>
+          <p className="mb-4 text-sm text-muted-foreground">
+            <BidiText text={task.title} />
+          </p>
 
         {error && (
           <p className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
@@ -184,7 +170,8 @@ export function RescheduleDialog({ task, onClose }: RescheduleDialogProps) {
             </ul>
           </div>
         )}
-      </div>
-    </div>
+        </>
+      )}
+    </BottomSheetDialog>
   );
 }

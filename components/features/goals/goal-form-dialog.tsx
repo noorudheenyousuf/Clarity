@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { goalCreateSchema, type GoalCreateInput } from "@/lib/domain/schemas";
 import { useClarity } from "@/components/features/clarity-provider";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -93,31 +94,15 @@ export function GoalFormDialog({ open, onClose, goal }: GoalFormDialogProps) {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="goal-dialog-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-4 sm:items-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <BottomSheetDialog
+      open={open}
+      onClose={onClose}
+      title={isEditing ? "Edit Goal" : "New Goal"}
+      titleId="goal-dialog-title"
+      closeLabel="Close goal form"
+      maxWidthClass="max-w-lg"
     >
-      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="goal-dialog-title" className="text-lg font-semibold">
-            {isEditing ? "Edit Goal" : "New Goal"}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close goal form"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {error && (
             <p
               role="alert"
@@ -260,7 +245,6 @@ export function GoalFormDialog({ open, onClose, goal }: GoalFormDialogProps) {
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BottomSheetDialog>
   );
 }

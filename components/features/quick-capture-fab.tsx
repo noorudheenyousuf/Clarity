@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { inboxItemCreateSchema, taskCreateSchema } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Priority } from "@/types";
@@ -101,32 +102,14 @@ export function QuickCaptureFab() {
         <Plus className="h-6 w-6" />
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quick-capture-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-4 sm:items-center"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setOpen(false);
-          }}
-        >
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id="quick-capture-title" className="text-base font-semibold">
-                Quick Capture
-              </h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Close quick capture"
-                onClick={() => setOpen(false)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-
-            {/* Destination switch: Inbox vs Task */}
+      <BottomSheetDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Quick Capture"
+        titleId="quick-capture-title"
+        closeLabel="Close quick capture"
+      >
+        {/* Destination switch: Inbox vs Task */}
             <div
               role="tablist"
               aria-label="Quick capture destination"
@@ -232,9 +215,7 @@ export function QuickCaptureFab() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </BottomSheetDialog>
     </>
   );
 }

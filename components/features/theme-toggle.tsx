@@ -74,3 +74,29 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
     </div>
   );
 }
+
+/**
+ * Header dark/light mode toggle that always renders only a Sun SVG icon.
+ */
+export function HeaderSunThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark = mounted && resolvedTheme === "dark";
+
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-subtle text-foreground transition-colors hover:bg-surface"
+    >
+      <Sun className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}

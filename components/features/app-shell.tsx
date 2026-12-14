@@ -15,7 +15,10 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { ThemeToggle } from "@/components/features/theme-toggle";
+import {
+  HeaderSunThemeToggle,
+  ThemeToggle,
+} from "@/components/features/theme-toggle";
 import { QuickCaptureFab } from "@/components/features/quick-capture-fab";
 import { ClarityProvider } from "@/components/features/clarity-provider";
 
@@ -90,7 +93,8 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
           <ThemeToggle />
 
           <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2">
-            <div className="min-w-0">
+            <HeaderSunThemeToggle />
+            <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium">
                 {userName || "Clarity User"}
               </p>
@@ -131,17 +135,20 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
             <span className="text-base font-semibold">Clarity</span>
           </Link>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((prev) => !prev)}
-              aria-expanded={profileMenuOpen}
-              aria-haspopup="menu"
-              aria-label="Profile and more options"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-subtle text-foreground hover:bg-surface"
-            >
-              <User className="h-4 w-4" />
-            </button>
+          <div className="flex items-center gap-2">
+            <HeaderSunThemeToggle />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Profile and more options"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-subtle text-foreground hover:bg-surface"
+              >
+                <User className="h-4 w-4" />
+              </button>
 
             {profileMenuOpen && (
               <div
@@ -205,6 +212,7 @@ export function AppShell({ children, userEmail, userName }: AppShellProps) {
                 )}
               </div>
             )}
+            </div>
           </div>
         </header>
 

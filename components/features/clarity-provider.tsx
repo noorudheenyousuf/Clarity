@@ -30,10 +30,17 @@ import {
   toggleArchiveInboxItemRecord,
   updateInboxItemRecord,
 } from "@/lib/db/clarity-inbox-store";
+import {
+  createHabitRecord,
+  softDeleteHabitRecord,
+  toggleArchiveHabitRecord,
+  toggleHabitCompletionRecord,
+} from "@/lib/db/clarity-habits-store";
 import { getTodayDateString } from "@/lib/domain/dates";
 import type {
   CategoryCreateInput,
   GoalCreateInput,
+  HabitCreateInput,
   InboxItemCreateInput,
   MilestoneCreateInput,
   TaskCreateInput,
@@ -41,6 +48,8 @@ import type {
 import type {
   Category,
   Goal,
+  Habit,
+  HabitCompletion,
   InboxItem,
   Milestone,
   Profile,
@@ -61,6 +70,8 @@ interface ClarityContextValue {
   tasks: Task[];
   reschedules: TaskReschedule[];
   inboxItems: InboxItem[];
+  habits: Habit[];
+  habitCompletions: HabitCompletion[];
   todayStr: string;
   dailyCapacity: number;
   refresh: () => Promise<void>;
@@ -98,6 +109,10 @@ interface ClarityContextValue {
   toggleArchiveInboxItem: (itemId: string, archived: boolean) => Promise<void>;
   markInboxItemConverted: (itemId: string, convertedTo: string) => Promise<void>;
   deleteInboxItem: (itemId: string) => Promise<void>;
+  createHabit: (input: HabitCreateInput) => Promise<void>;
+  toggleArchiveHabit: (habitId: string, archived: boolean) => Promise<void>;
+  deleteHabit: (habitId: string) => Promise<void>;
+  toggleHabitCompletion: (habitId: string, dateStr: string) => Promise<void>;
 }
 
 const ClarityContext = React.createContext<ClarityContextValue | null>(null);
@@ -346,6 +361,44 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     [commitSnapshot]
   );
 
+  const createHabit = React.useCallback(
+    async (input: HabitCreateInput) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await createHabitRecord(input, current));
+    },
+    [commitSnapshot]
+  );
+
+  const toggleArchiveHabit = React.useCallback(
+    async (habitId: string, archived: boolean) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await toggleArchiveHabitRecord(habitId, archived, current));
+    },
+    [commitSnapshot]
+  );
+
+  const deleteHabit = React.useCallback(
+    async (habitId: string) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(await softDeleteHabitRecord(habitId, current));
+    },
+    [commitSnapshot]
+  );
+
+  const toggleHabitCompletion = React.useCallback(
+    async (habitId: string, dateStr: string) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await toggleHabitCompletionRecord(habitId, dateStr, current)
+      );
+    },
+    [commitSnapshot]
+  );
+
   const timezone = snapshot?.profile?.timezone ?? null;
   const todayStr = getTodayDateString(timezone);
   const dailyCapacity = snapshot?.profile?.daily_task_capacity ?? 5;
@@ -363,6 +416,8 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     tasks: snapshot?.tasks ?? [],
     reschedules: snapshot?.reschedules ?? [],
     inboxItems: snapshot?.inboxItems ?? [],
+    habits: snapshot?.habits ?? [],
+    habitCompletions: snapshot?.habitCompletions ?? [],
     todayStr,
     dailyCapacity,
     refresh,
@@ -388,6 +443,10 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     toggleArchiveInboxItem,
     markInboxItemConverted,
     deleteInboxItem,
+    createHabit,
+    toggleArchiveHabit,
+    deleteHabit,
+    toggleHabitCompletion,
   };
 
   return (

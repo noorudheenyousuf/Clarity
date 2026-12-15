@@ -82,6 +82,13 @@ export const categoryCreateSchema = z.object({
     .regex(/^#[0-9A-Fa-f]{6}$/, "Please pick a valid hex color."),
 });
 
+export const habitCreateSchema = z.object({
+  title: z.string().trim().min(1, "Habit title is required.").max(150),
+  recurrence: habitRecurrenceSchema.default("daily"),
+  custom_days: z.array(z.number().int().min(0).max(6)).nullable().optional(),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
@@ -89,3 +96,4 @@ export type GoalCreateInput = z.infer<typeof goalCreateSchema>;
 export type InboxItemCreateInput = z.infer<typeof inboxItemCreateSchema>;
 export type MilestoneCreateInput = z.infer<typeof milestoneCreateSchema>;
 export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;
+export type HabitCreateInput = z.infer<typeof habitCreateSchema>;

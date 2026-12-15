@@ -5,16 +5,20 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronUp,
+  Flame,
   Plus,
   Sparkles,
   Target,
 } from "lucide-react";
 import { formatDisplayDate, getGreeting } from "@/lib/domain/dates";
 import { calculateGoalProgress } from "@/lib/domain/goals";
+import { getHabitStreak, isHabitDueOnDate } from "@/lib/domain/habits";
 import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
 import { getSuggestedGoalTasks } from "@/lib/domain/suggestions";
+import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { TaskCard } from "@/components/features/tasks/task-card";
 import { TaskFormDialog } from "@/components/features/tasks/task-form-dialog";
@@ -41,12 +45,15 @@ export function HomeDashboard() {
     milestones,
     tasks,
     reschedules,
+    habits,
+    habitCompletions,
     todayStr,
     dailyCapacity,
     toggleTaskComplete,
     rescheduleTask,
     archiveTask,
     deleteTask,
+    toggleHabitCompletion,
   } = useClarity();
 
   const [upcomingExpanded, setUpcomingExpanded] = React.useState(false);
@@ -89,6 +96,21 @@ export function HomeDashboard() {
   const activeGoals = React.useMemo(
     () => goals.filter((g) => !g.deleted_at && g.status === "active").slice(0, 3),
     [goals]
+  );
+
+  const dueTodayHabits = React.useMemo(
+    () => habits.filter((h) => isHabitDueOnDate(h, todayStr)),
+    [habits, todayStr]
+  );
+
+  const completedHabitsToday = React.useMemo(
+    () =>
+      new Set(
+        habitCompletions
+          .filter((c) => !c.deleted_at && c.date === todayStr)
+          .map((c) => c.habit_id)
+      ),
+    [habitCompletions, todayStr]
   );
 
   const suggestions = React.useMemo(
@@ -286,6 +308,89 @@ export function HomeDashboard() {
               </CardContent>
             </Card>
           )}
+
+          {/* Today's Habits */}
+          <section aria-labelledby="today-habits-heading" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2
+                id="today-habits-heading"
+                className="text-base font-semibold tracking-tight"
+              >
+                Today&apos;s Habits
+              </h2>
+              <Link
+                href="/habits"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Manage habits
+              </Link>
+            </div>
+
+            {dueTodayHabits.length === 0 ? (
+              <Card>
+                <CardContent className="flex items-center justify-between gap-3 py-4">
+                  <span className="text-xs text-muted-foreground">
+                    No habits due today.
+                  </span>
+                  <Link
+                    href="/habits"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Add habit
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {dueTodayHabits.map((habit) => {
+                  const done = completedHabitsToday.has(habit.id);
+                  const streak = getHabitStreak(
+                    habit,
+                    habitCompletions,
+                    todayStr
+                  );
+                  return (
+                    <Card key={habit.id}>
+                      <CardContent className="flex items-center justify-between gap-2 p-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void toggleHabitCompletion(habit.id, todayStr)
+                            }
+                            aria-label={
+                              done
+                                ? `Undo habit "${habit.title}"`
+                                : `Complete habit "${habit.title}"`
+                            }
+                            className={cn(
+                              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                              done
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-transparent hover:border-primary"
+                            )}
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <BidiText
+                            text={habit.title}
+                            className={cn(
+                              "truncate text-sm font-medium",
+                              done && "text-muted-foreground line-through"
+                            )}
+                          />
+                        </div>
+                        <Badge variant="outline" className="shrink-0 gap-1 text-[11px]">
+                          <Flame className="h-3 w-3 text-primary" />
+                          {streak}d
+                        </Badge>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
           {/* Upcoming (Collapsed by default) */}
           <Card>

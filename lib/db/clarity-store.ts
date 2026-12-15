@@ -4,6 +4,8 @@ import type { TaskCreateInput } from "@/lib/domain/schemas";
 import type {
   Category,
   Goal,
+  Habit,
+  HabitCompletion,
   InboxItem,
   Milestone,
   Profile,
@@ -21,6 +23,8 @@ export interface ClaritySnapshot {
   tasks: Task[];
   reschedules: TaskReschedule[];
   inboxItems: InboxItem[];
+  habits: Habit[];
+  habitCompletions: HabitCompletion[];
   storageMode: "supabase" | "local";
 }
 
@@ -80,6 +84,8 @@ function createInitialLocalSnapshot(): ClaritySnapshot {
     tasks: [],
     reschedules: [],
     inboxItems: [],
+    habits: [],
+    habitCompletions: [],
   };
 }
 
@@ -136,6 +142,8 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     tasksRes,
     reschedulesRes,
     inboxRes,
+    habitsRes,
+    habitCompletionsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -179,6 +187,17 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
       .eq("user_id", user.id)
       .is("deleted_at", null)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("habits")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("habit_completions")
+      .select("*")
+      .eq("user_id", user.id)
+      .is("deleted_at", null),
   ]);
 
   const userEmail = user.email ?? null;
@@ -198,6 +217,9 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     tasks: (tasksRes.data as Task[] | null) ?? [],
     reschedules: (reschedulesRes.data as TaskReschedule[] | null) ?? [],
     inboxItems: (inboxRes.data as InboxItem[] | null) ?? [],
+    habits: (habitsRes.data as Habit[] | null) ?? [],
+    habitCompletions:
+      (habitCompletionsRes.data as HabitCompletion[] | null) ?? [],
   };
 }
 

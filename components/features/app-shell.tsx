@@ -10,6 +10,7 @@ import {
   Home,
   Inbox,
   LogOut,
+  Repeat,
   Settings,
   Target,
   User,
@@ -31,6 +32,7 @@ const ALL_NAV_ITEMS = [
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/planner", label: "Planner", icon: CalendarDays },
   { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/habits", label: "Habits", icon: Repeat },
   { href: "/insights", label: "Insights", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -177,6 +179,15 @@ function AppShellInner({ children }: AppShellProps) {
                 </div>
 
                 <div className="py-1">
+                  <Link
+                    href="/habits"
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-surface"
+                  >
+                    <Repeat className="h-4 w-4 text-primary" />
+                    <span>Habits</span>
+                  </Link>
                   <Link
                     href="/insights"
                     role="menuitem"

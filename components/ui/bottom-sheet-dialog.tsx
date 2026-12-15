@@ -16,8 +16,9 @@ interface BottomSheetDialogProps {
 }
 
 /**
- * Reusable accessible modal that slides up from the bottom on mobile
- * and centers cleanly on larger screens.
+ * Reusable accessible modal that slides up from the bottom on mobile,
+ * adapts to `window.visualViewport` so action buttons stay visible above the
+ * mobile soft keyboard, and centers cleanly on larger screens.
  */
 export function BottomSheetDialog({
   open,
@@ -28,15 +29,44 @@ export function BottomSheetDialog({
   maxWidthClass = "max-w-md",
   children,
 }: BottomSheetDialogProps) {
+  const [viewportStyle, setViewportStyle] =
+    React.useState<React.CSSProperties>({});
+
   React.useEffect(() => {
     if (!open) return;
+
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         onClose();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    const vv = window.visualViewport;
+    function syncViewport() {
+      if (!vv) return;
+      // Keep the overlay bound to the visible area above the mobile keyboard
+      setViewportStyle({
+        height: `${vv.height}px`,
+        top: `${vv.offsetTop}px`,
+        bottom: "auto",
+      });
+    }
+
+    if (vv) {
+      syncViewport();
+      vv.addEventListener("resize", syncViewport);
+      vv.addEventListener("scroll", syncViewport);
+    }
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (vv) {
+        vv.removeEventListener("resize", syncViewport);
+        vv.removeEventListener("scroll", syncViewport);
+      }
+      setViewportStyle({});
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -46,14 +76,15 @@ export function BottomSheetDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 sm:items-center sm:p-4"
+      style={viewportStyle}
+      className="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end justify-center bg-foreground/25 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         className={cn(
-          "animate-sheet-up max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-card px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-5",
+          "animate-sheet-up max-h-[88%] w-full overflow-y-auto rounded-t-2xl border border-border bg-card px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-h-[90dvh] sm:rounded-2xl sm:p-5",
           maxWidthClass
         )}
       >

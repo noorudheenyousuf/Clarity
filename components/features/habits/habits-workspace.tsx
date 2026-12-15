@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Archive, Check, Flame, Plus, Repeat, Trash2 } from "lucide-react";
 import {
+  getFlexibleHabitProgress,
   getHabitStreak,
   getRecentHabitHistory,
   isHabitDueOnDate,
@@ -87,6 +88,11 @@ export function HabitsWorkspace() {
           {activeHabits.map((habit) => {
             const dueToday = isHabitDueOnDate(habit, todayStr);
             const doneToday = completedTodaySet.has(habit.id);
+            const flexProgress = getFlexibleHabitProgress(
+              habit,
+              habitCompletions,
+              todayStr
+            );
             const streak = getHabitStreak(habit, habitCompletions, todayStr);
             const history = getRecentHabitHistory(
               habit,
@@ -130,12 +136,25 @@ export function HabitsWorkspace() {
                         />
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline" className="text-[11px] capitalize">
-                            {habit.recurrence}
+                            {habit.recurrence === "flexible" && flexProgress
+                              ? `${flexProgress.targetCount}× / ${flexProgress.period}`
+                              : habit.recurrence}
                           </Badge>
-                          <Badge variant="default" className="gap-1 text-[11px]">
-                            <Flame className="h-3 w-3" />
-                            {streak} day{streak === 1 ? "" : "s"}
-                          </Badge>
+                          {flexProgress ? (
+                            <Badge
+                              variant={flexProgress.met ? "success" : "default"}
+                              className="text-[11px]"
+                            >
+                              {flexProgress.completedInPeriod}/
+                              {flexProgress.targetCount} this{" "}
+                              {flexProgress.period}
+                            </Badge>
+                          ) : (
+                            <Badge variant="default" className="gap-1 text-[11px]">
+                              <Flame className="h-3 w-3" />
+                              {streak} day{streak === 1 ? "" : "s"}
+                            </Badge>
+                          )}
                           {!dueToday && (
                             <span className="text-[11px] text-muted-foreground">
                               Not due today

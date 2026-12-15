@@ -8,7 +8,7 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { HabitRecurrence } from "@/types";
+import type { HabitRecurrence, HabitTargetPeriod } from "@/types";
 
 interface HabitFormDialogProps {
   open: boolean;
@@ -30,6 +30,9 @@ export function HabitFormDialog({ open, onClose }: HabitFormDialogProps) {
   const [title, setTitle] = React.useState("");
   const [recurrence, setRecurrence] = React.useState<HabitRecurrence>("daily");
   const [customDays, setCustomDays] = React.useState<number[]>([1, 3, 5]);
+  const [targetCount, setTargetCount] = React.useState("3");
+  const [targetPeriod, setTargetPeriod] =
+    React.useState<HabitTargetPeriod>("week");
   const [startDate, setStartDate] = React.useState(todayStr);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -40,6 +43,8 @@ export function HabitFormDialog({ open, onClose }: HabitFormDialogProps) {
     setTitle("");
     setRecurrence("daily");
     setCustomDays([1, 3, 5]);
+    setTargetCount("3");
+    setTargetPeriod("week");
     setStartDate(todayStr);
   }, [open, todayStr]);
 
@@ -58,10 +63,22 @@ export function HabitFormDialog({ open, onClose }: HabitFormDialogProps) {
       return;
     }
 
+    const parsedCount =
+      recurrence === "flexible" ? Number(targetCount.trim()) : null;
+    if (
+      recurrence === "flexible" &&
+      (!parsedCount || !Number.isInteger(parsedCount) || parsedCount < 1)
+    ) {
+      setError("Please enter a valid target count (at least 1).");
+      return;
+    }
+
     const parsed = habitCreateSchema.safeParse({
       title,
       recurrence,
       custom_days: recurrence === "custom" ? customDays : null,
+      target_count: parsedCount,
+      target_period: recurrence === "flexible" ? targetPeriod : null,
       start_date: startDate,
     });
 
@@ -125,6 +142,7 @@ export function HabitFormDialog({ open, onClose }: HabitFormDialogProps) {
               <option value="weekdays">Weekdays (Mon–Fri)</option>
               <option value="weekly">Weekly</option>
               <option value="custom">Custom days</option>
+              <option value="flexible">Flexible target (X / period)</option>
             </select>
           </div>
 
@@ -142,6 +160,43 @@ export function HabitFormDialog({ open, onClose }: HabitFormDialogProps) {
             />
           </div>
         </div>
+
+        {recurrence === "flexible" && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="habit-target-count" className="text-sm font-medium">
+                Target times
+              </label>
+              <Input
+                id="habit-target-count"
+                type="number"
+                dir="ltr"
+                min={1}
+                max={366}
+                value={targetCount}
+                onChange={(e) => setTargetCount(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="habit-target-period" className="text-sm font-medium">
+                Per period
+              </label>
+              <select
+                id="habit-target-period"
+                value={targetPeriod}
+                onChange={(e) =>
+                  setTargetPeriod(e.target.value as HabitTargetPeriod)
+                }
+                className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+              >
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+              </select>
+            </div>
+          </div>
+        )}
 
         {recurrence === "custom" && (
           <div className="space-y-1.5">

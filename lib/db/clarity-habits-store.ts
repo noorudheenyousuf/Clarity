@@ -30,6 +30,8 @@ export async function createHabitRecord(
         title: input.title,
         recurrence: input.recurrence,
         custom_days: input.custom_days ?? null,
+        target_count: input.target_count ?? null,
+        target_period: input.target_period ?? null,
         start_date: input.start_date,
         archived: false,
       })
@@ -49,6 +51,8 @@ export async function createHabitRecord(
     title: input.title,
     recurrence: input.recurrence,
     custom_days: input.custom_days ?? null,
+    target_count: input.target_count ?? null,
+    target_period: input.target_period ?? null,
     start_date: input.start_date,
     archived: false,
     created_at: ts,

@@ -24,9 +24,75 @@ export function isHabitDueOnDate(habit: Habit, dateStr: string): boolean {
       return day === getDayOfWeek(habit.start_date);
     case "custom":
       return Boolean(habit.custom_days?.includes(day));
+    case "flexible":
+      return true;
     default:
       return false;
   }
+}
+
+export interface FlexibleHabitProgress {
+  completedInPeriod: number;
+  targetCount: number;
+  period: "week" | "month" | "year";
+  met: boolean;
+}
+
+/**
+ * Calculates how many times a flexible-target habit has been completed
+ * within the current week, month, or year containing `todayStr`.
+ */
+export function getFlexibleHabitProgress(
+  habit: Habit,
+  completions: HabitCompletion[],
+  todayStr: string
+): FlexibleHabitProgress | null {
+  if (
+    habit.recurrence !== "flexible" ||
+    !habit.target_count ||
+    !habit.target_period
+  ) {
+    return null;
+  }
+
+  const period = habit.target_period;
+  const targetCount = habit.target_count;
+  const day = getDayOfWeek(todayStr);
+
+  const periodStart =
+    period === "week"
+      ? addDaysToDateString(todayStr, -day)
+      : period === "month"
+        ? `${todayStr.slice(0, 7)}-01`
+        : `${todayStr.slice(0, 4)}-01-01`;
+
+  const periodEnd =
+    period === "week"
+      ? addDaysToDateString(periodStart, 6)
+      : period === "month"
+        ? `${todayStr.slice(0, 7)}-31`
+        : `${todayStr.slice(0, 4)}-12-31`;
+
+  const uniqueDates = new Set(
+    completions
+      .filter(
+        (c) =>
+          !c.deleted_at &&
+          c.habit_id === habit.id &&
+          c.date >= periodStart &&
+          c.date <= periodEnd
+      )
+      .map((c) => c.date)
+  );
+
+  const completedInPeriod = uniqueDates.size;
+
+  return {
+    completedInPeriod,
+    targetCount,
+    period,
+    met: completedInPeriod >= targetCount,
+  };
 }
 
 /**

@@ -6,7 +6,13 @@ export type GoalStatus =
   | "paused"
   | "archived";
 export type TaskStatus = "pending" | "completed";
-export type HabitRecurrence = "daily" | "weekdays" | "weekly" | "custom";
+export type HabitRecurrence =
+  | "daily"
+  | "weekdays"
+  | "weekly"
+  | "custom"
+  | "flexible";
+export type HabitTargetPeriod = "week" | "month" | "year";
 
 export interface BaseRecord {
   id: string;
@@ -85,6 +91,8 @@ export interface Habit extends BaseRecord {
   title: string;
   recurrence: HabitRecurrence;
   custom_days: number[] | null;
+  target_count?: number | null;
+  target_period?: HabitTargetPeriod | null;
   start_date: string;
   archived: boolean;
 }

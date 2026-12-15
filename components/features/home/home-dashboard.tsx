@@ -15,7 +15,11 @@ import {
 } from "lucide-react";
 import { formatDisplayDate, getGreeting } from "@/lib/domain/dates";
 import { calculateGoalProgress } from "@/lib/domain/goals";
-import { getHabitStreak, isHabitDueOnDate } from "@/lib/domain/habits";
+import {
+  getFlexibleHabitProgress,
+  getHabitStreak,
+  isHabitDueOnDate,
+} from "@/lib/domain/habits";
 import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
 import { getSuggestedGoalTasks } from "@/lib/domain/suggestions";
 import { cn } from "@/lib/utils/cn";
@@ -345,6 +349,11 @@ export function HomeDashboard() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {dueTodayHabits.map((habit) => {
                   const done = completedHabitsToday.has(habit.id);
+                  const flexProgress = getFlexibleHabitProgress(
+                    habit,
+                    habitCompletions,
+                    todayStr
+                  );
                   const streak = getHabitStreak(
                     habit,
                     habitCompletions,
@@ -381,10 +390,20 @@ export function HomeDashboard() {
                             )}
                           />
                         </div>
-                        <Badge variant="outline" className="shrink-0 gap-1 text-[11px]">
-                          <Flame className="h-3 w-3 text-primary" />
-                          {streak}d
-                        </Badge>
+                        {flexProgress ? (
+                          <Badge
+                            variant={flexProgress.met ? "success" : "outline"}
+                            className="shrink-0 text-[11px]"
+                          >
+                            {flexProgress.completedInPeriod}/
+                            {flexProgress.targetCount} {flexProgress.period}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="shrink-0 gap-1 text-[11px]">
+                            <Flame className="h-3 w-3 text-primary" />
+                            {streak}d
+                          </Badge>
+                        )}
                       </CardContent>
                     </Card>
                   );

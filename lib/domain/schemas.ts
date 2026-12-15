@@ -17,7 +17,10 @@ export const habitRecurrenceSchema = z.enum([
   "weekdays",
   "weekly",
   "custom",
+  "flexible",
 ]);
+
+export const habitTargetPeriodSchema = z.enum(["week", "month", "year"]);
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
@@ -86,6 +89,8 @@ export const habitCreateSchema = z.object({
   title: z.string().trim().min(1, "Habit title is required.").max(150),
   recurrence: habitRecurrenceSchema.default("daily"),
   custom_days: z.array(z.number().int().min(0).max(6)).nullable().optional(),
+  target_count: z.number().int().min(1).max(366).nullable().optional(),
+  target_period: habitTargetPeriodSchema.nullable().optional(),
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 

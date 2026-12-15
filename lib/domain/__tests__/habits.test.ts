@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getFlexibleHabitProgress,
   getHabitStreak,
   getRecentHabitHistory,
   isHabitDueOnDate,
@@ -75,6 +76,46 @@ describe("habits domain helpers", () => {
       date: "2026-12-13",
       due: true,
       completed: true,
+    });
+  });
+
+  it("tracks flexible frequency targets per week, month, and year", () => {
+    const weeklyFlex = makeHabit({
+      recurrence: "flexible",
+      target_count: 3,
+      target_period: "week",
+      start_date: "2026-12-01",
+    });
+
+    const completions = [
+      makeCompletion("h-1", "2026-12-13"), // Sunday (start of week)
+      makeCompletion("h-1", "2026-12-15"), // Tuesday
+      makeCompletion("h-1", "2026-12-05"), // Previous week (ignored for week)
+    ];
+
+    expect(
+      getFlexibleHabitProgress(weeklyFlex, completions, "2026-12-15")
+    ).toEqual({
+      completedInPeriod: 2,
+      targetCount: 3,
+      period: "week",
+      met: false,
+    });
+
+    const monthlyFlex = makeHabit({
+      recurrence: "flexible",
+      target_count: 3,
+      target_period: "month",
+      start_date: "2026-12-01",
+    });
+
+    expect(
+      getFlexibleHabitProgress(monthlyFlex, completions, "2026-12-15")
+    ).toEqual({
+      completedInPeriod: 3,
+      targetCount: 3,
+      period: "month",
+      met: true,
     });
   });
 });

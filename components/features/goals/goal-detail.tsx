@@ -55,6 +55,9 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
 
   const [editGoalOpen, setEditGoalOpen] = React.useState(false);
   const [newTaskOpen, setNewTaskOpen] = React.useState(false);
+  const [newTaskMilestoneId, setNewTaskMilestoneId] = React.useState<
+    string | null
+  >(null);
   const [reschedulingTask, setReschedulingTask] = React.useState<Task | null>(
     null
   );
@@ -345,6 +348,17 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
                   </div>
 
                   <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setNewTaskMilestoneId(m.id);
+                        setNewTaskOpen(true);
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Task
+                    </Button>
                     <button
                       type="button"
                       disabled={idx === 0}
@@ -385,7 +399,13 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Goal Tasks ({linkedTasks.length})</CardTitle>
-          <Button size="sm" onClick={() => setNewTaskOpen(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setNewTaskMilestoneId(null);
+              setNewTaskOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" />
             New Task in Goal
           </Button>
@@ -512,8 +532,12 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
 
       <TaskFormDialog
         open={newTaskOpen}
-        onClose={() => setNewTaskOpen(false)}
+        onClose={() => {
+          setNewTaskOpen(false);
+          setNewTaskMilestoneId(null);
+        }}
         defaultGoalId={goal.id}
+        defaultMilestoneId={newTaskMilestoneId}
       />
 
       <RescheduleDialog

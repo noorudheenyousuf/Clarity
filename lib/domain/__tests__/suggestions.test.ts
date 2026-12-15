@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getSuggestedGoalTasks } from "../suggestions";
-import type { Goal, Task } from "@/types";
+import type { Goal, Milestone, Task } from "@/types";
 
 function makeGoal(id: string, title: string, status: Goal["status"] = "active"): Goal {
   return {
@@ -100,5 +100,62 @@ describe("getSuggestedGoalTasks", () => {
     });
 
     expect(suggestions).toEqual([]);
+  });
+
+  it("prioritizes tasks belonging to the earliest incomplete milestone", () => {
+    const milestones: Milestone[] = [
+      {
+        id: "m-1",
+        user_id: "u-1",
+        goal_id: "g-stale",
+        title: "Chapter 1",
+        description: null,
+        completed: false,
+        completed_at: null,
+        order: 0,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+        deleted_at: null,
+      },
+      {
+        id: "m-2",
+        user_id: "u-1",
+        goal_id: "g-stale",
+        title: "Chapter 2",
+        description: null,
+        completed: false,
+        completed_at: null,
+        order: 1,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+        deleted_at: null,
+      },
+    ];
+
+    const tasks: Task[] = [
+      makeTask({
+        id: "t-ch2",
+        goal_id: "g-stale",
+        milestone_id: "m-2",
+        title: "Chapter 2 task",
+      }),
+      makeTask({
+        id: "t-ch1",
+        goal_id: "g-stale",
+        milestone_id: "m-1",
+        title: "Chapter 1 task",
+      }),
+    ];
+
+    const suggestions = getSuggestedGoalTasks({
+      tasks,
+      goals: [goals[1]!],
+      milestones,
+      todayStr,
+      dailyCapacity: 5,
+      maxSuggestions: 1,
+    });
+
+    expect(suggestions.map((s) => s.task.id)).toEqual(["t-ch1"]);
   });
 });

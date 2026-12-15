@@ -27,7 +27,7 @@ export function TaskFormDialog({
   defaultGoalId = null,
   defaultMilestoneId = null,
 }: TaskFormDialogProps) {
-  const { categories, createTask, updateTask } = useClarity();
+  const { categories, goals, milestones, createTask, updateTask } = useClarity();
   const isEditing = Boolean(task);
 
   const [title, setTitle] = React.useState("");
@@ -37,9 +37,24 @@ export function TaskFormDialog({
   const [durationMinutes, setDurationMinutes] = React.useState("");
   const [priority, setPriority] = React.useState<Priority>("medium");
   const [categoryId, setCategoryId] = React.useState("");
+  const [goalId, setGoalId] = React.useState("");
+  const [milestoneId, setMilestoneId] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  const activeGoals = React.useMemo(
+    () => goals.filter((g) => !g.deleted_at && g.status !== "archived"),
+    [goals]
+  );
+
+  const goalMilestones = React.useMemo(
+    () =>
+      milestones
+        .filter((m) => !m.deleted_at && m.goal_id === goalId)
+        .sort((a, b) => a.order - b.order),
+    [milestones, goalId]
+  );
 
   React.useEffect(() => {
     if (!open) return;
@@ -54,6 +69,8 @@ export function TaskFormDialog({
       );
       setPriority(task.priority);
       setCategoryId(task.category_id ?? "");
+      setGoalId(task.goal_id ?? "");
+      setMilestoneId(task.milestone_id ?? "");
       setNotes(task.notes ?? "");
     } else {
       setTitle("");
@@ -63,9 +80,11 @@ export function TaskFormDialog({
       setDurationMinutes("");
       setPriority("medium");
       setCategoryId("");
+      setGoalId(defaultGoalId ?? "");
+      setMilestoneId(defaultMilestoneId ?? "");
       setNotes("");
     }
-  }, [open, task, defaultDate]);
+  }, [open, task, defaultDate, defaultGoalId, defaultMilestoneId]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -90,8 +109,8 @@ export function TaskFormDialog({
       duration_minutes: parsedDuration,
       priority,
       category_id: categoryId || null,
-      goal_id: task ? task.goal_id : defaultGoalId,
-      milestone_id: task ? task.milestone_id : defaultMilestoneId,
+      goal_id: goalId || null,
+      milestone_id: goalId ? milestoneId || null : null,
       notes: notes.trim() || null,
     };
 
@@ -241,6 +260,51 @@ export function TaskFormDialog({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="task-goal" className="text-sm font-medium">
+                Goal (optional)
+              </label>
+              <select
+                id="task-goal"
+                value={goalId}
+                onChange={(e) => {
+                  setGoalId(e.target.value);
+                  setMilestoneId("");
+                }}
+                className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">No goal</option>
+                {activeGoals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {goalId && (
+              <div className="space-y-1.5">
+                <label htmlFor="task-milestone" className="text-sm font-medium">
+                  Milestone / Chapter
+                </label>
+                <select
+                  id="task-milestone"
+                  value={milestoneId}
+                  onChange={(e) => setMilestoneId(e.target.value)}
+                  className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="">No milestone</option>
+                  {goalMilestones.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">

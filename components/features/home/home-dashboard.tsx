@@ -118,11 +118,12 @@ export function HomeDashboard() {
       getSuggestedGoalTasks({
         tasks,
         goals,
+        milestones,
         todayStr,
         dailyCapacity,
         maxSuggestions: 2,
       }),
-    [tasks, goals, todayStr, dailyCapacity]
+    [tasks, goals, milestones, todayStr, dailyCapacity]
   );
 
   const greeting = getGreeting();

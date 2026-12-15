@@ -1,4 +1,4 @@
-import type { Goal, Task } from "@/types";
+import type { Goal, Milestone, Task } from "@/types";
 import { filterTasksByView } from "./tasks";
 
 export interface GoalSuggestion {
@@ -10,11 +10,13 @@ export interface GoalSuggestion {
 /**
  * Suggests 1-2 unscheduled pending tasks from active goals when Today's tasks
  * are below the user's daily_task_capacity.
- * Prioritizes least-recently-worked goals, and prefers shorter duration tasks when available.
+ * Prioritizes least-recently-worked goals, earliest incomplete milestones,
+ * and shorter duration tasks when available.
  */
 export function getSuggestedGoalTasks(params: {
   tasks: Task[];
   goals: Goal[];
+  milestones?: Milestone[];
   todayStr: string;
   dailyCapacity: number;
   maxSuggestions?: number;
@@ -22,6 +24,7 @@ export function getSuggestedGoalTasks(params: {
   const {
     tasks,
     goals,
+    milestones = [],
     todayStr,
     dailyCapacity,
     maxSuggestions = 2,
@@ -66,11 +69,22 @@ export function getSuggestedGoalTasks(params: {
 
   if (candidates.length === 0) return [];
 
+  const milestoneById = new Map<string, Milestone>(
+    milestones.filter((m) => !m.deleted_at).map((m) => [m.id, m])
+  );
+
   const sorted = [...candidates].sort((a, b) => {
     const lastA = lastWorkedByGoal.get(a.goal_id!) ?? "";
     const lastB = lastWorkedByGoal.get(b.goal_id!) ?? "";
     // Least-recently-worked goal first (empty string = never worked = highest priority)
     if (lastA !== lastB) return lastA.localeCompare(lastB);
+
+    // Next prioritize tasks in an incomplete milestone (earliest order first)
+    const msA = a.milestone_id ? milestoneById.get(a.milestone_id) : undefined;
+    const msB = b.milestone_id ? milestoneById.get(b.milestone_id) : undefined;
+    const orderA = msA && !msA.completed ? msA.order : Number.MAX_SAFE_INTEGER;
+    const orderB = msB && !msB.completed ? msB.order : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
 
     // Then prefer tasks with a defined, shorter duration (easier to fit in today)
     const durA = a.duration_minutes ?? Number.MAX_SAFE_INTEGER;

@@ -3,41 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BarChart3,
-  CalendarDays,
-  CheckSquare,
-  Home,
-  Inbox,
-  LogOut,
-  Repeat,
-  Settings,
-  Target,
-  User,
-} from "lucide-react";
+import { CalendarCheck2, LogOut, Target, User } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import {
   HeaderSunThemeToggle,
   ThemeToggle,
 } from "@/components/features/theme-toggle";
-import { QuickCaptureFab } from "@/components/features/quick-capture-fab";
 import {
   ClarityProvider,
   useClarity,
 } from "@/components/features/clarity-provider";
 
-const ALL_NAV_ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/tasks", label: "Tasks", icon: CheckSquare },
+const PRIMARY_TABS = [
+  { href: "/", label: "Today", icon: CalendarCheck2 },
   { href: "/goals", label: "Goals", icon: Target },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/inbox", label: "Inbox", icon: Inbox },
-  { href: "/habits", label: "Habits", icon: Repeat },
-  { href: "/insights", label: "Insights", icon: BarChart3 },
-  { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
-
-const MOBILE_BOTTOM_NAV = ALL_NAV_ITEMS.slice(0, 5);
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -63,23 +43,20 @@ function AppShellInner({ children }: AppShellProps) {
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
-      {/* Desktop / Tablet Sidebar (all 7 sections) */}
+      {/* Desktop / Tablet Sidebar (minimal 2-tab Focus navigation) */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
-        <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-            C
-          </div>
-          <div>
-            <p className="text-base font-semibold leading-tight">Clarity</p>
-            <p className="text-xs text-muted-foreground">External Brain</p>
-          </div>
+        <div className="bg-primary px-5 py-5 text-primary-foreground">
+          <p className="text-xl font-bold tracking-tight">Focus</p>
+          <p className="mt-0.5 text-xs text-primary-foreground/85">
+            Clarity over brain fog
+          </p>
         </div>
 
         <nav
           aria-label="Primary navigation"
-          className="flex flex-1 flex-col gap-1 p-3"
+          className="flex flex-1 flex-col gap-1.5 p-3"
         >
-          {ALL_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          {PRIMARY_TABS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
               <Link
@@ -108,7 +85,7 @@ function AppShellInner({ children }: AppShellProps) {
             <HeaderSunThemeToggle />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium">
-                {userName || "Clarity User"}
+                {userName || "Focus User"}
               </p>
               <p className="truncate text-[11px] text-muted-foreground">
                 {userEmail || "Not signed in"}
@@ -137,142 +114,114 @@ function AppShellInner({ children }: AppShellProps) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        {/* Mobile Top Header (with Profile Menu for Insights & Settings) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-primary bg-primary px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 text-primary-foreground md:hidden">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-foreground/15 text-xs font-bold text-primary-foreground">
-              C
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Blue Header with Top 2 Tabs (Today | Goals) */}
+        <header className="sticky top-0 z-30 bg-primary px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] text-primary-foreground md:hidden">
+          <div className="flex items-start justify-between gap-3 pb-3">
+            <div>
+              <Link href="/" className="block">
+                <h1 className="text-2xl font-bold leading-tight tracking-tight text-primary-foreground">
+                  Focus
+                </h1>
+                <p className="text-xs text-primary-foreground/85">
+                  Clarity over brain fog
+                </p>
+              </Link>
             </div>
-            <span className="text-base font-semibold text-primary-foreground">
-              Clarity
-            </span>
-          </Link>
 
-          <div className="flex items-center gap-2">
-            <HeaderSunThemeToggle variant="onPrimary" />
+            <div className="flex items-center gap-2">
+              <HeaderSunThemeToggle variant="onPrimary" />
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="menu"
-                aria-label="Profile and more options"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
-              >
-                <User className="h-4 w-4" />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Profile options"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
+                >
+                  <User className="h-4 w-4" />
+                </button>
 
-            {profileMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-card p-2 text-foreground"
-              >
-                <div className="border-b border-border px-3 py-2">
-                  <p className="truncate text-sm font-medium">
-                    {userName || "Clarity User"}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {userEmail || "Not signed in"}
-                  </p>
-                </div>
-
-                <div className="py-1">
-                  <Link
-                    href="/habits"
-                    role="menuitem"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-surface"
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-card p-2 text-foreground"
                   >
-                    <Repeat className="h-4 w-4 text-primary" />
-                    <span>Habits</span>
-                  </Link>
-                  <Link
-                    href="/insights"
-                    role="menuitem"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-surface"
-                  >
-                    <BarChart3 className="h-4 w-4 text-primary" />
-                    <span>Insights</span>
-                  </Link>
-                  <Link
-                    href="/settings"
-                    role="menuitem"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-surface"
-                  >
-                    <Settings className="h-4 w-4 text-primary" />
-                    <span>Settings</span>
-                  </Link>
-                </div>
+                    <div className="border-b border-border px-3 py-2">
+                      <p className="truncate text-sm font-medium">
+                        {userName || "Focus User"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {userEmail || "Not signed in"}
+                      </p>
+                    </div>
 
-                <div className="border-t border-border px-1 pt-2 pb-1">
-                  <ThemeToggle />
-                </div>
+                    <div className="px-1 pt-2 pb-1">
+                      <ThemeToggle />
+                    </div>
 
-                {userEmail ? (
-                  <form action="/auth/signout" method="post" className="mt-1">
-                    <button
-                      type="submit"
-                      role="menuitem"
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-surface"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>Sign out</span>
-                    </button>
-                  </form>
-                ) : (
-                  <Link
-                    href="/login"
-                    role="menuitem"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-primary hover:bg-surface"
-                  >
-                    <span>Sign in</span>
-                  </Link>
+                    {userEmail ? (
+                      <form
+                        action="/auth/signout"
+                        method="post"
+                        className="mt-1"
+                      >
+                        <button
+                          type="submit"
+                          role="menuitem"
+                          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-surface"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          <span>Sign out</span>
+                        </button>
+                      </form>
+                    ) : (
+                      <Link
+                        href="/login"
+                        role="menuitem"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-primary hover:bg-surface"
+                      >
+                        <span>Sign in</span>
+                      </Link>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
             </div>
           </div>
+
+          {/* Integrated Top 2 Tabs inside Blue Header */}
+          <nav aria-label="Primary tabs" className="flex items-center gap-2">
+            {PRIMARY_TABS.map(({ href, label, icon: Icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  prefetch={true}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-[44px] items-center gap-2 rounded-t-xl px-4 text-sm font-medium transition-transform active:scale-95",
+                    active
+                      ? "border-b-2 border-primary-foreground bg-primary-foreground/15 text-primary-foreground"
+                      : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:px-6">
           {children}
         </main>
       </div>
-
-      {/* Floating Quick Capture "+" Button */}
-      <QuickCaptureFab />
-
-      {/* Mobile Bottom Bar (5 items: Home, Tasks, Goals, Planner, Inbox) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-border bg-card md:hidden"
-      >
-        {MOBILE_BOTTOM_NAV.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              prefetch={true}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-transform active:scale-95",
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{label}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </div>
   );
 }

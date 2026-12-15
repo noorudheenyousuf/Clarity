@@ -3,34 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Archive,
-  ArrowRight,
-  FolderCog,
+  ChevronRight,
+  Loader2,
   Pencil,
   Plus,
   Target,
   Trash2,
 } from "lucide-react";
 import { calculateGoalProgress } from "@/lib/domain/goals";
-import { formatDisplayDate } from "@/lib/domain/dates";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { GoalFormDialog } from "@/components/features/goals/goal-form-dialog";
-import { CategoryManagerDialog } from "@/components/features/goals/category-manager-dialog";
-import { Badge } from "@/components/ui/badge";
 import { BidiText } from "@/components/ui/bidi-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Goal, GoalStatus } from "@/types";
-
-const STATUS_TABS: ReadonlyArray<{ id: GoalStatus | "all"; label: string }> = [
-  { id: "active", label: "Active" },
-  { id: "not_started", label: "Not started" },
-  { id: "paused", label: "Paused" },
-  { id: "completed", label: "Completed" },
-  { id: "archived", label: "Archived" },
-  { id: "all", label: "All" },
-];
+import { Input } from "@/components/ui/input";
+import type { Goal } from "@/types";
 
 export function GoalsWorkspace() {
   const {
@@ -39,90 +27,85 @@ export function GoalsWorkspace() {
     goals,
     milestones,
     tasks,
-    categories,
-    archiveGoal,
+    createGoal,
+    updateGoal,
     deleteGoal,
   } = useClarity();
 
-  const [statusFilter, setStatusFilter] = React.useState<GoalStatus | "all">(
-    "active"
-  );
-  const [goalFormOpen, setGoalFormOpen] = React.useState(false);
+  const [goalTitle, setGoalTitle] = React.useState("");
+  const [adding, setAdding] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [editingGoal, setEditingGoal] = React.useState<Goal | null>(null);
-  const [categoryOpen, setCategoryOpen] = React.useState(false);
 
-  const categoryById = React.useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories]
-  );
-
-  const activeGoals = React.useMemo(
-    () => goals.filter((g) => !g.deleted_at),
+  const visibleGoals = React.useMemo(
+    () =>
+      goals.filter((g) => !g.deleted_at && g.status !== "archived"),
     [goals]
   );
 
-  const visibleGoals = React.useMemo(() => {
-    if (statusFilter === "all") {
-      return activeGoals.filter((g) => g.status !== "archived");
+  async function handleQuickAddGoal(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError(null);
+    const trimmed = goalTitle.trim();
+    if (!trimmed) return;
+
+    setAdding(true);
+    try {
+      await createGoal({
+        title: trimmed,
+        priority: "medium",
+        status: "active",
+      });
+      setGoalTitle("");
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Could not create goal."
+      );
+    } finally {
+      setAdding(false);
     }
-    return activeGoals.filter((g) => g.status === statusFilter);
-  }, [activeGoals, statusFilter]);
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Goals</h1>
-          <p className="text-sm text-muted-foreground">
-            Long-term direction with milestones and dynamically computed
-            progress.
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* LONG-TERM GOALS Quick-Add Card */}
+      <Card>
+        <CardContent className="space-y-3 p-4 sm:p-5">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              LONG-TERM GOALS
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Finish a course, write a book, build a skill — the big ones.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setCategoryOpen(true)}>
-            <FolderCog className="h-4 w-4" />
-            Categories
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingGoal(null);
-              setGoalFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            New Goal
-          </Button>
-        </div>
-      </div>
-
-      {/* Status Filter Tabs */}
-      <div
-        role="tablist"
-        aria-label="Goal status filter"
-        className="flex gap-1.5 overflow-x-auto pb-1"
-      >
-        {STATUS_TABS.map((tab) => {
-          const active = statusFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setStatusFilter(tab.id)}
-              className={cn(
-                "inline-flex min-h-[44px] shrink-0 items-center rounded-xl border px-3.5 text-sm font-medium transition-colors",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:bg-surface"
-              )}
+          <form onSubmit={handleQuickAddGoal} className="flex items-center gap-2">
+            <Input
+              placeholder="e.g. Complete Arabic–Malayalam translation..."
+              value={goalTitle}
+              onChange={(e) => setGoalTitle(e.target.value)}
+              aria-label="New long-term goal"
+              className="bg-subtle"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={adding || !goalTitle.trim()}
+              aria-label="Add goal"
+              className="shrink-0"
             >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+              {adding ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-5 w-5" />
+              )}
+            </Button>
+          </form>
+
+          {formError && <p className="text-xs text-danger">{formError}</p>}
+        </CardContent>
+      </Card>
 
       {loading ? (
         <Card>
@@ -140,121 +123,89 @@ export function GoalsWorkspace() {
         <Card>
           <CardContent className="py-10 text-center">
             <Target className="mx-auto mb-2 h-6 w-6 text-primary" />
-            <p className="text-sm font-medium">No goals in this view</p>
+            <p className="text-sm font-medium">No goals yet</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Create a goal to break it into milestones and linked tasks.
+              Add a long-term goal above and break it into steps.
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        <div className="space-y-3">
           {visibleGoals.map((goal) => {
-            const category = goal.category_id
-              ? categoryById.get(goal.category_id)
-              : undefined;
             const progress = calculateGoalProgress(goal.id, milestones, tasks);
+            const totalSteps = progress.totalMilestones + progress.totalTasks;
+            const doneSteps =
+              progress.completedMilestones + progress.completedTasks;
+            const isTodayFocus = goal.status === "active";
 
             return (
               <Card key={goal.id}>
-                <CardContent className="space-y-3 p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/goals/${goal.id}`}
-                        className="group inline-flex items-center gap-1.5 text-base font-semibold hover:text-primary"
-                      >
-                        <BidiText text={goal.title} />
-                        <ArrowRight className="h-4 w-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5" />
-                      </Link>
-                      {goal.description && (
-                        <BidiText
-                          as="p"
-                          text={goal.description}
-                          className="mt-1 line-clamp-2 text-xs text-muted-foreground"
-                        />
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingGoal(goal);
-                          setGoalFormOpen(true);
-                        }}
-                        aria-label={`Edit goal "${goal.title}"`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      {goal.status !== "archived" && (
-                        <button
-                          type="button"
-                          onClick={() => void archiveGoal(goal.id)}
-                          aria-label={`Archive goal "${goal.title}"`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void deleteGoal(goal.id)}
-                        aria-label={`Delete goal "${goal.title}"`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="default" className="capitalize">
-                      {goal.status.replace("_", " ")}
-                    </Badge>
-                    <Badge variant="outline" className="capitalize">
-                      {goal.priority}
-                    </Badge>
-                    {category && (
-                      <Badge variant="outline" className="gap-1.5">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: category.color }}
-                        />
-                        {category.name}
-                      </Badge>
-                    )}
-                    {goal.target_date && (
-                      <Badge variant="outline">
-                        Target: {formatDisplayDate(goal.target_date)}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {progress.completedMilestones}/{progress.totalMilestones}{" "}
-                        milestones · {progress.completedTasks}/
-                        {progress.totalTasks} tasks
-                      </span>
-                      <span className="font-medium text-foreground">
-                        {progress.percentage}%
-                      </span>
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-valuenow={progress.percentage}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`${goal.title} progress`}
-                      className="h-2 w-full overflow-hidden rounded-full bg-surface"
-                    >
-                      <div
-                        className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${progress.percentage}%` }}
+                <CardContent className="flex items-center justify-between gap-3 p-4">
+                  <Link
+                    href={`/goals/${goal.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-2.5"
+                  >
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <BidiText
+                        as="p"
+                        text={goal.title}
+                        className="truncate text-sm font-semibold"
                       />
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface sm:w-32">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all"
+                            style={{ width: `${progress.percentage}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {doneSteps}/{totalSteps} steps
+                        </span>
+                      </div>
                     </div>
+                  </Link>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateGoal(goal.id, {
+                          status: isTodayFocus ? "paused" : "active",
+                        })
+                      }
+                      aria-label={
+                        isTodayFocus
+                          ? `Remove "${goal.title}" from Today`
+                          : `Show "${goal.title}" in Today`
+                      }
+                      className={cn(
+                        "inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors",
+                        isTodayFocus
+                          ? "bg-surface text-primary"
+                          : "bg-subtle text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <span>• Today</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingGoal(goal)}
+                      aria-label={`Edit goal "${goal.title}"`}
+                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void deleteGoal(goal.id)}
+                      aria-label={`Delete goal "${goal.title}"`}
+                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </CardContent>
               </Card>
@@ -264,17 +215,9 @@ export function GoalsWorkspace() {
       )}
 
       <GoalFormDialog
-        open={goalFormOpen}
-        onClose={() => {
-          setGoalFormOpen(false);
-          setEditingGoal(null);
-        }}
+        open={Boolean(editingGoal)}
+        onClose={() => setEditingGoal(null)}
         goal={editingGoal}
-      />
-
-      <CategoryManagerDialog
-        open={categoryOpen}
-        onClose={() => setCategoryOpen(false)}
       />
     </div>
   );

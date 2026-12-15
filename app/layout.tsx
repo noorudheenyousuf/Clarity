@@ -25,16 +25,16 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
 
 export const metadata: Metadata = {
   title: {
-    default: "Clarity — Personal External Brain",
-    template: "%s | Clarity",
+    default: "Focus — Clarity over brain fog",
+    template: "%s | Focus",
   },
   description:
-    "Reduce mental clutter and focus on what to do today, your long-term goals, and your real progress.",
+    "Clarity over brain fog. A calm personal space for what matters today and your long-term goals.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Clarity",
+    title: "Focus",
   },
 };
 

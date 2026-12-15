@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Clarity — Personal External Brain",
-    short_name: "Clarity",
+    name: "Focus — Clarity over brain fog",
+    short_name: "Focus",
     description:
-      "Reduce mental clutter and focus on what to do today, your long-term goals, and your progress.",
+      "Clarity over brain fog. Focus on today and your long-term goals.",
     start_url: "/",
     display: "standalone",
     background_color: "#FFFFFF",

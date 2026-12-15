@@ -2,98 +2,77 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { format } from "date-fns";
 import {
   AlertTriangle,
-  ArrowRight,
+  CalendarClock,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Flame,
+  ChevronRight,
+  Loader2,
   Plus,
-  Sparkles,
   Target,
+  Trash2,
+  X,
 } from "lucide-react";
-import { formatDisplayDate, getGreeting } from "@/lib/domain/dates";
+import { addDaysToDateString } from "@/lib/domain/dates";
 import { calculateGoalProgress } from "@/lib/domain/goals";
-import {
-  getFlexibleHabitProgress,
-  getHabitStreak,
-  isHabitDueOnDate,
-} from "@/lib/domain/habits";
 import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
-import { getSuggestedGoalTasks } from "@/lib/domain/suggestions";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
-import { TaskCard } from "@/components/features/tasks/task-card";
-import { TaskFormDialog } from "@/components/features/tasks/task-form-dialog";
 import { RescheduleDialog } from "@/components/features/tasks/reschedule-dialog";
-import { Badge } from "@/components/ui/badge";
 import { BidiText } from "@/components/ui/bidi-text";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { Task } from "@/types";
+
+function formatHeroDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  return format(new Date(y, m - 1, d), "EEEE, MMMM d");
+}
 
 export function HomeDashboard() {
   const {
     loading,
     error,
-    profile,
-    categories,
     goals,
     milestones,
     tasks,
-    reschedules,
-    habits,
-    habitCompletions,
     todayStr,
-    dailyCapacity,
+    createTask,
     toggleTaskComplete,
     rescheduleTask,
-    archiveTask,
     deleteTask,
-    toggleHabitCompletion,
+    updateGoal,
   } = useClarity();
 
-  const [upcomingExpanded, setUpcomingExpanded] = React.useState(false);
-  const [formOpen, setFormOpen] = React.useState(false);
-  const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const [todayInput, setTodayInput] = React.useState("");
+  const [tomorrowInput, setTomorrowInput] = React.useState("");
+  const [addingToday, setAddingToday] = React.useState(false);
+  const [addingTomorrow, setAddingTomorrow] = React.useState(false);
+  const [inlineError, setInlineError] = React.useState<string | null>(null);
   const [reschedulingTask, setReschedulingTask] = React.useState<Task | null>(
     null
   );
 
-  const categoryById = React.useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories]
+  const tomorrowStr = React.useMemo(
+    () => addDaysToDateString(todayStr, 1),
+    [todayStr]
   );
-
-  const rescheduleCounts = React.useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of reschedules) {
-      map.set(r.task_id, (map.get(r.task_id) ?? 0) + 1);
-    }
-    return map;
-  }, [reschedules]);
 
   const todayTasks = React.useMemo(
     () => filterTasksByView(tasks, "today", todayStr),
     [tasks, todayStr]
   );
+
+  const tomorrowTasks = React.useMemo(
+    () => filterTasksByView(tasks, "tomorrow", todayStr),
+    [tasks, todayStr]
+  );
+
   const overdueTasks = React.useMemo(
     () => filterTasksByView(tasks, "overdue", todayStr),
-    [tasks, todayStr]
-  );
-  const upcomingTasks = React.useMemo(
-    () => filterTasksByView(tasks, "upcoming", todayStr),
-    [tasks, todayStr]
-  );
-  const progress = React.useMemo(
-    () => getTodayProgress(tasks, todayStr),
     [tasks, todayStr]
   );
 
@@ -102,105 +81,103 @@ export function HomeDashboard() {
     [goals]
   );
 
-  const dueTodayHabits = React.useMemo(
-    () => habits.filter((h) => isHabitDueOnDate(h, todayStr)),
-    [habits, todayStr]
+  const progress = React.useMemo(
+    () => getTodayProgress(tasks, todayStr),
+    [tasks, todayStr]
   );
 
-  const completedHabitsToday = React.useMemo(
-    () =>
-      new Set(
-        habitCompletions
-          .filter((c) => !c.deleted_at && c.date === todayStr)
-          .map((c) => c.habit_id)
-      ),
-    [habitCompletions, todayStr]
-  );
+  const heroHeadline =
+    progress.total === 0
+      ? "A clear day"
+      : progress.completed === progress.total
+        ? "All clear for today"
+        : `${progress.completed} of ${progress.total} done`;
 
-  const suggestions = React.useMemo(
-    () =>
-      getSuggestedGoalTasks({
-        tasks,
-        goals,
-        milestones,
-        todayStr,
-        dailyCapacity,
-        maxSuggestions: 2,
-      }),
-    [tasks, goals, milestones, todayStr, dailyCapacity]
-  );
+  const ringRadius = 22;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference - (progress.percentage / 100) * ringCircumference;
 
-  const greeting = getGreeting();
-  const displayName = profile?.full_name?.trim();
+  async function handleQuickAdd(
+    e: React.FormEvent<HTMLFormElement>,
+    target: "today" | "tomorrow"
+  ) {
+    e.preventDefault();
+    setInlineError(null);
+    const raw = target === "today" ? todayInput : tomorrowInput;
+    const title = raw.trim();
+    if (!title) return;
+
+    if (target === "today") setAddingToday(true);
+    else setAddingTomorrow(true);
+
+    try {
+      await createTask({
+        title,
+        scheduled_date: target === "today" ? todayStr : tomorrowStr,
+        priority: "medium",
+      });
+      if (target === "today") setTodayInput("");
+      else setTomorrowInput("");
+    } catch (err) {
+      setInlineError(
+        err instanceof Error ? err.message : "Could not save task."
+      );
+    } finally {
+      if (target === "today") setAddingToday(false);
+      else setAddingTomorrow(false);
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Greeting + Date */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      {/* Blue Hero Status Card */}
+      <div className="flex items-center justify-between gap-4 rounded-2xl bg-primary px-5 py-5 text-primary-foreground">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {greeting}
-            {displayName ? `, ${displayName}` : ""}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {formatDisplayDate(todayStr)}
+          <p className="text-xs font-medium text-primary-foreground/85">
+            {formatHeroDate(todayStr)}
+          </p>
+          <p className="mt-1 text-xl font-bold tracking-tight">
+            {heroHeadline}
           </p>
         </div>
 
-        <Button
-          onClick={() => {
-            setEditingTask(null);
-            setFormOpen(true);
-          }}
+        <svg
+          width="56"
+          height="56"
+          viewBox="0 0 56 56"
+          aria-label={`Today's progress: ${progress.percentage}%`}
+          className="shrink-0 -rotate-90"
         >
-          <Plus className="h-4 w-4" />
-          Add Today&apos;s Task
-        </Button>
+          <circle
+            cx="28"
+            cy="28"
+            r={ringRadius}
+            fill="none"
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="5"
+          />
+          <circle
+            cx="28"
+            cy="28"
+            r={ringRadius}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray={ringCircumference}
+            strokeDashoffset={ringOffset}
+          />
+        </svg>
       </div>
 
-      {/* Today's Progress */}
-      <Card>
-        <CardContent className="space-y-2.5 p-5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium">Today&apos;s Progress</span>
-            <span className="text-muted-foreground">
-              {progress.completed} of {progress.total} done ({progress.percentage}%)
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuenow={progress.percentage}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Today's task completion"
-            className="h-2.5 w-full overflow-hidden rounded-full bg-surface"
-          >
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${progress.percentage}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Overdue Compact Tappable Banner */}
-      {overdueTasks.length > 0 && (
-        <Link
-          href="/tasks?view=overdue"
-          className="flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-surface px-4 py-3 text-sm transition-colors hover:bg-subtle"
+      {inlineError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
         >
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-            <span className="font-medium text-foreground">
-              {overdueTasks.length} overdue{" "}
-              {overdueTasks.length === 1 ? "task" : "tasks"} waiting for review
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-            Review
-            <ArrowRight className="h-3.5 w-3.5" />
-          </span>
-        </Link>
+          {inlineError}
+        </p>
       )}
 
       {loading ? (
@@ -217,341 +194,331 @@ export function HomeDashboard() {
         </Card>
       ) : (
         <>
-          {/* Today's Tasks */}
-          <section aria-labelledby="today-tasks-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2
-                id="today-tasks-heading"
-                className="text-base font-semibold tracking-tight"
-              >
-                Today&apos;s Tasks
-              </h2>
-              <Link
-                href="/tasks"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                View all tasks
-              </Link>
-            </div>
-
-            {todayTasks.length === 0 ? (
-              <Card>
-                <CardContent className="py-8 text-center">
-                  <p className="text-sm font-medium">
-                    Nothing scheduled for today yet
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Add a task for today or accept a suggestion from your active
-                    goals below.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-2.5">
-                {todayTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    category={
-                      task.category_id
-                        ? categoryById.get(task.category_id)
-                        : undefined
-                    }
-                    rescheduleCount={rescheduleCounts.get(task.id) ?? 0}
-                    onToggleComplete={(t) => void toggleTaskComplete(t)}
-                    onEdit={(t) => {
-                      setEditingTask(t);
-                      setFormOpen(true);
-                    }}
-                    onReschedule={(t) => setReschedulingTask(t)}
-                    onArchive={(id) => void archiveTask(id)}
-                    onDelete={(id) => void deleteTask(id)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Suggested from Goals Smart Card */}
-          {suggestions.length > 0 && (
-            <Card className="border-primary/25 bg-surface/60">
-              <CardHeader className="pb-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <CardTitle>Suggested from Goals</CardTitle>
+          {/* Overdue Banner (only if overdue > 0) */}
+          {overdueTasks.length > 0 && (
+            <Card className="border-warning/30">
+              <CardContent className="space-y-2.5 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <span>Overdue ({overdueTasks.length})</span>
                 </div>
-                <CardDescription>
-                  You have room in today&apos;s capacity ({todayTasks.length}/
-                  {dailyCapacity}). Schedule one with a single tap.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                {suggestions.map(({ task, goal, reason }) => (
-                  <div
-                    key={task.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <BidiText
-                        as="p"
-                        text={task.title}
-                        className="text-sm font-medium"
-                      />
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        <BidiText text={goal.title} /> · {reason}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => void rescheduleTask(task, todayStr, null)}
+                <ul className="space-y-2">
+                  {overdueTasks.map((task) => (
+                    <li
+                      key={task.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add to Today
-                    </Button>
-                  </div>
-                ))}
+                      <BidiText
+                        text={task.title}
+                        className="truncate text-sm font-medium"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void rescheduleTask(task, todayStr)}
+                        >
+                          Move to Today
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setReschedulingTask(task)}
+                          aria-label={`Reschedule "${task.title}"`}
+                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-muted-foreground hover:bg-surface"
+                        >
+                          <CalendarClock className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </CardContent>
             </Card>
           )}
 
-          {/* Today's Habits */}
-          <section aria-labelledby="today-habits-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2
-                id="today-habits-heading"
-                className="text-base font-semibold tracking-tight"
-              >
-                Today&apos;s Habits
-              </h2>
-              <Link
-                href="/habits"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                Manage habits
-              </Link>
-            </div>
+          {/* TODAY'S FOCUS GOALS Card */}
+          {activeGoals.length > 0 && (
+            <Card>
+              <CardContent className="space-y-3 p-4 sm:p-5">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Target className="h-3.5 w-3.5 text-primary" />
+                    <span>TODAY&apos;S FOCUS GOALS</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Long-term goals you&apos;re working on today
+                  </p>
+                </div>
 
-            {dueTodayHabits.length === 0 ? (
-              <Card>
-                <CardContent className="flex items-center justify-between gap-3 py-4">
+                <div className="divide-y divide-border">
+                  {activeGoals.map((goal) => {
+                    const gProg = calculateGoalProgress(
+                      goal.id,
+                      milestones,
+                      tasks
+                    );
+                    const totalSteps =
+                      gProg.totalMilestones + gProg.totalTasks;
+                    const doneSteps =
+                      gProg.completedMilestones + gProg.completedTasks;
+
+                    return (
+                      <div
+                        key={goal.id}
+                        className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0"
+                      >
+                        <Link
+                          href={`/goals/${goal.id}`}
+                          className="flex min-w-0 flex-1 items-center gap-2.5"
+                        >
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <BidiText
+                              as="p"
+                              text={goal.title}
+                              className="truncate text-sm font-medium"
+                            />
+                            <div className="flex items-center gap-2.5">
+                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
+                                <div
+                                  className="h-full rounded-full bg-primary transition-all"
+                                  style={{ width: `${gProg.percentage}%` }}
+                                />
+                              </div>
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {doneSteps}/{totalSteps}
+                              </span>
+                            </div>
+                          </div>
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateGoal(goal.id, { status: "paused" })
+                          }
+                          aria-label={`Remove "${goal.title}" from today's focus`}
+                          className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* TODAY Card */}
+          <Card>
+            <CardContent className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  TODAY
+                </h2>
+                {todayTasks.length > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    No habits due today.
+                    {todayTasks.length} planned
                   </span>
-                  <Link
-                    href="/habits"
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    Add habit
-                  </Link>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {dueTodayHabits.map((habit) => {
-                  const done = completedHabitsToday.has(habit.id);
-                  const flexProgress = getFlexibleHabitProgress(
-                    habit,
-                    habitCompletions,
-                    todayStr
-                  );
-                  const streak = getHabitStreak(
-                    habit,
-                    habitCompletions,
-                    todayStr
-                  );
-                  return (
-                    <Card key={habit.id}>
-                      <CardContent className="flex items-center justify-between gap-2 p-3">
-                        <div className="flex min-w-0 items-center gap-2.5">
+                )}
+              </div>
+
+              {todayTasks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nothing planned yet. Add your first task below.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {todayTasks.map((task) => {
+                    const done = task.status === "completed";
+                    return (
+                      <li
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <button
                             type="button"
-                            onClick={() =>
-                              void toggleHabitCompletion(habit.id, todayStr)
-                            }
+                            onClick={() => void toggleTaskComplete(task)}
                             aria-label={
                               done
-                                ? `Undo habit "${habit.title}"`
-                                : `Complete habit "${habit.title}"`
+                                ? `Mark "${task.title}" pending`
+                                : `Complete "${task.title}"`
                             }
                             className={cn(
-                              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors",
                               done
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-transparent hover:border-primary"
                             )}
                           >
-                            <Check className="h-4 w-4" />
+                            <Check className="h-3.5 w-3.5" />
                           </button>
+
                           <BidiText
-                            text={habit.title}
+                            text={task.title}
                             className={cn(
-                              "truncate text-sm font-medium",
+                              "truncate text-sm",
                               done && "text-muted-foreground line-through"
                             )}
                           />
                         </div>
-                        {flexProgress ? (
-                          <Badge
-                            variant={flexProgress.met ? "success" : "outline"}
-                            className="shrink-0 text-[11px]"
+
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setReschedulingTask(task)}
+                            aria-label={`Reschedule "${task.title}"`}
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-primary"
                           >
-                            {flexProgress.completedInPeriod}/
-                            {flexProgress.targetCount} {flexProgress.period}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="shrink-0 gap-1 text-[11px]">
-                            <Flame className="h-3 w-3 text-primary" />
-                            {streak}d
-                          </Badge>
-                        )}
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Upcoming (Collapsed by default) */}
-          <Card>
-            <button
-              type="button"
-              onClick={() => setUpcomingExpanded((prev) => !prev)}
-              aria-expanded={upcomingExpanded}
-              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold">Upcoming</span>
-                <Badge variant="outline">{upcomingTasks.length}</Badge>
-              </div>
-              {upcomingExpanded ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                            <CalendarClock className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteTask(task.id)}
+                            aria-label={`Delete "${task.title}"`}
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            </button>
 
-            {upcomingExpanded && (
-              <CardContent className="space-y-2.5 border-t border-border pt-3">
-                {upcomingTasks.length === 0 ? (
-                  <p className="py-2 text-xs text-muted-foreground">
-                    No upcoming scheduled tasks.
-                  </p>
-                ) : (
-                  upcomingTasks.slice(0, 5).map((task) => (
-                    <TaskCard
-                      key={task.id}
-                      task={task}
-                      category={
-                        task.category_id
-                          ? categoryById.get(task.category_id)
-                          : undefined
-                      }
-                      rescheduleCount={rescheduleCounts.get(task.id) ?? 0}
-                      onToggleComplete={(t) => void toggleTaskComplete(t)}
-                      onEdit={(t) => {
-                        setEditingTask(t);
-                        setFormOpen(true);
-                      }}
-                      onReschedule={(t) => setReschedulingTask(t)}
-                      onArchive={(id) => void archiveTask(id)}
-                      onDelete={(id) => void deleteTask(id)}
-                    />
-                  ))
-                )}
-              </CardContent>
-            )}
+              <form
+                onSubmit={(e) => void handleQuickAdd(e, "today")}
+                className="flex items-center gap-2 pt-1"
+              >
+                <Input
+                  placeholder="Add a task for today..."
+                  value={todayInput}
+                  onChange={(e) => setTodayInput(e.target.value)}
+                  aria-label="Add a task for today"
+                  className="bg-subtle"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={addingToday || !todayInput.trim()}
+                  aria-label="Add today task"
+                  className="shrink-0"
+                >
+                  {addingToday ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-5 w-5" />
+                  )}
+                </Button>
+              </form>
+            </CardContent>
           </Card>
 
-          {/* Up to 3 Active Goals */}
-          <section aria-labelledby="active-goals-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2
-                id="active-goals-heading"
-                className="text-base font-semibold tracking-tight"
-              >
-                Active Goals
-              </h2>
-              <Link
-                href="/goals"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                Manage goals
-              </Link>
-            </div>
-
-            {activeGoals.length === 0 ? (
-              <Card>
-                <CardContent className="flex items-center justify-between gap-3 py-5">
-                  <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                    <Target className="h-4 w-4 text-primary" />
-                    <span>No active goals yet. Create one in Goals.</span>
-                  </div>
-                  <Link
-                    href="/goals"
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    Create goal
-                  </Link>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {activeGoals.map((goal) => {
-                  const gProgress = calculateGoalProgress(
-                    goal.id,
-                    milestones,
-                    tasks
-                  );
-                  return (
-                    <Link key={goal.id} href={`/goals/${goal.id}`}>
-                      <Card className="h-full transition-colors hover:bg-subtle">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm">
-                            <BidiText text={goal.title} />
-                          </CardTitle>
-                          {goal.target_date && (
-                            <CardDescription className="text-xs">
-                              Target: {formatDisplayDate(goal.target_date)}
-                            </CardDescription>
-                          )}
-                        </CardHeader>
-                        <CardContent className="space-y-1.5 pt-0">
-                          <div className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>
-                              {gProgress.completedMilestones}/
-                              {gProgress.totalMilestones} milestones
-                            </span>
-                            <span className="font-medium text-foreground">
-                              {gProgress.percentage}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                            <div
-                              className="h-full rounded-full bg-primary"
-                              style={{ width: `${gProgress.percentage}%` }}
-                            />
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </Link>
-                  );
-                })}
+          {/* TOMORROW Card */}
+          <Card>
+            <CardContent className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  TOMORROW
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  {tomorrowTasks.length} planned
+                </span>
               </div>
-            )}
-          </section>
+
+              {tomorrowTasks.length > 0 && (
+                <ul className="divide-y divide-border">
+                  {tomorrowTasks.map((task) => {
+                    const done = task.status === "completed";
+                    return (
+                      <li
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => void toggleTaskComplete(task)}
+                            aria-label={
+                              done
+                                ? `Mark "${task.title}" pending`
+                                : `Complete "${task.title}"`
+                            }
+                            className={cn(
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors",
+                              done
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-transparent hover:border-primary"
+                            )}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+
+                          <BidiText
+                            text={task.title}
+                            className={cn(
+                              "truncate text-sm",
+                              done && "text-muted-foreground line-through"
+                            )}
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setReschedulingTask(task)}
+                            aria-label={`Reschedule "${task.title}"`}
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-primary"
+                          >
+                            <CalendarClock className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteTask(task.id)}
+                            aria-label={`Delete "${task.title}"`}
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <form
+                onSubmit={(e) => void handleQuickAdd(e, "tomorrow")}
+                className="flex items-center gap-2 pt-1"
+              >
+                <Input
+                  placeholder="Add a task for tomorrow..."
+                  value={tomorrowInput}
+                  onChange={(e) => setTomorrowInput(e.target.value)}
+                  aria-label="Add a task for tomorrow"
+                  className="bg-subtle"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={addingTomorrow || !tomorrowInput.trim()}
+                  aria-label="Add tomorrow task"
+                  className="shrink-0"
+                >
+                  {addingTomorrow ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-5 w-5" />
+                  )}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </>
       )}
-
-      <TaskFormDialog
-        open={formOpen}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingTask(null);
-        }}
-        task={editingTask}
-        defaultDate={todayStr}
-      />
 
       <RescheduleDialog
         task={reschedulingTask}

@@ -125,10 +125,10 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle className="text-xl">
-          {mode === "signin" ? "Sign in to Clarity" : "Create your Clarity account"}
+          {mode === "signin" ? "Sign in to Focus" : "Create your Focus account"}
         </CardTitle>
         <CardDescription>
-          A calm personal external brain for your daily focus and long-term goals.
+          Clarity over brain fog. A calm space for your daily focus and long-term goals.
         </CardDescription>
       </CardHeader>
 

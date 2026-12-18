@@ -153,18 +153,18 @@ export function HomeDashboard() {
         tallBottom
       />
 
-      {/* Overlapping Green Greeting Card (Focus_Today_v4.html) */}
+      {/* Overlapping Theme-Matched Greeting Card */}
       <div
         style={{
-          background: "linear-gradient(135deg, #1A9455, #116B3C)",
-          borderColor: "#4CC584",
+          background: "linear-gradient(135deg, #25548A, #1A3D68)",
+          borderColor: "#4D84C4",
           boxShadow:
-            "0 1px 2px rgba(6,60,32,0.2), 0 12px 28px rgba(17,107,60,0.36)",
+            "0 1px 2px rgba(15,23,42,0.18), 0 12px 28px rgba(26,61,104,0.34)",
         }}
-        className="relative z-10 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border px-4 py-3.5 text-white md:mx-0 md:mt-5 md:px-6 md:py-5"
+        className="relative z-30 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border px-4 py-3.5 text-white md:z-10 md:mx-0 md:mt-5 md:px-6 md:py-5"
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-[#D8F5E4] md:text-sm">
+          <p className="truncate text-xs font-medium text-[#D3E2F6] md:text-sm">
             {formatLongDate(todayStr)}
           </p>
           <h2 className="mt-0.5 truncate text-[17px] font-semibold text-white md:text-xl">
@@ -176,11 +176,11 @@ export function HomeDashboard() {
           role="img"
           aria-label={`${progress.percentage} percent of today's tasks done`}
           style={{
-            background: `conic-gradient(#FFFFFF ${progress.percentage}%, rgba(255,255,255,0.3) 0)`,
+            background: `conic-gradient(#FFFFFF ${progress.percentage}%, rgba(255,255,255,0.28) 0)`,
           }}
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
         >
-          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#12763F] text-xs font-semibold text-white">
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#1D4470] text-xs font-semibold text-white">
             {progress.percentage}%
           </span>
         </div>

@@ -198,7 +198,7 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
       closeLabel="Close goal editor"
       maxWidthClass="max-w-lg"
     >
-      <form onSubmit={handleSave} className="space-y-6" noValidate>
+      <form onSubmit={handleSave} autoComplete="off" className="space-y-6" noValidate>
         {error && (
           <p
             role="alert"
@@ -226,8 +226,11 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
             dir="auto"
             autoComplete="off"
             autoCorrect="off"
+            autoCapitalize="off"
             spellCheck={false}
             data-lpignore="true"
+            data-1p-ignore="true"
+            data-bwignore="true"
             data-form-type="other"
             className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold text-foreground outline-none focus:border-primary"
           />
@@ -257,8 +260,11 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
               dir="auto"
               autoComplete="off"
               autoCorrect="off"
+              autoCapitalize="off"
               spellCheck={false}
               data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
               data-form-type="other"
               maxLength={120}
               className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base text-foreground outline-none"
@@ -307,8 +313,11 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
                     dir="auto"
                     autoComplete="off"
                     autoCorrect="off"
+                    autoCapitalize="off"
                     spellCheck={false}
                     data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
                     data-form-type="other"
                     aria-label="Topic title"
                     className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-1.5 text-[15px] text-foreground outline-none focus:bg-subtle"

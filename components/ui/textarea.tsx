@@ -10,6 +10,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       dir = "auto",
       autoComplete = "off",
       autoCorrect = "off",
+      autoCapitalize = "off",
       spellCheck = false,
       ...props
     },
@@ -20,8 +21,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         dir={dir}
         autoComplete={autoComplete}
         autoCorrect={autoCorrect}
+        autoCapitalize={autoCapitalize}
         spellCheck={spellCheck}
         data-lpignore="true"
+        data-1p-ignore="true"
+        data-bwignore="true"
         data-form-type="other"
         ref={ref}
         className={cn(

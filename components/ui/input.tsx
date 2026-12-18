@@ -11,6 +11,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       dir = "auto",
       autoComplete = "off",
       autoCorrect = "off",
+      autoCapitalize = "off",
       spellCheck = false,
       ...props
     },
@@ -22,8 +23,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         dir={dir}
         autoComplete={autoComplete}
         autoCorrect={autoCorrect}
+        autoCapitalize={autoCapitalize}
         spellCheck={spellCheck}
         data-lpignore="true"
+        data-1p-ignore="true"
+        data-bwignore="true"
         data-form-type="other"
         ref={ref}
         className={cn(

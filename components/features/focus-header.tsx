@@ -32,7 +32,7 @@ export function FocusHeader({
   return (
     <header
       className={cn(
-        "focus-header-gradient rounded-none px-5 text-white md:rounded-2xl md:px-6",
+        "focus-header-gradient sticky top-0 z-30 rounded-none px-5 text-white md:static md:rounded-2xl md:px-6",
         tallBottom
           ? "pt-[calc(1.25rem+env(safe-area-inset-top))] pb-12 md:py-6"
           : "pt-[calc(1.25rem+env(safe-area-inset-top))] pb-6 md:py-5"

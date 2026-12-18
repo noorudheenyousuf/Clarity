@@ -59,7 +59,7 @@ export function PlannerWorkspace() {
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
   const [ideaText, setIdeaText] = React.useState("");
   const [addingIdea, setAddingIdea] = React.useState(false);
-  const [ideasOnTop, setIdeasOnTop] = React.useState(false);
+  const ideasSectionRef = React.useRef<HTMLElement | null>(null);
   const ideaInputRef = React.useRef<HTMLTextAreaElement | null>(null);
   const weekSwipeStartX = React.useRef<number | null>(null);
 
@@ -103,7 +103,6 @@ export function PlannerWorkspace() {
       )}`;
 
   const selectedDateObj = parseDate(selectedDate);
-  const monthLabel = format(selectedDateObj, "MMMM yyyy");
   const selectedDayTitle = format(selectedDateObj, "EEE, MMM d");
   const selectedDayTasks = tasksByDate.get(selectedDate) ?? [];
 
@@ -125,14 +124,14 @@ export function PlannerWorkspace() {
   }
 
   function handleFloatingPlusClick() {
-    setIdeasOnTop(true);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    ideasSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
     setTimeout(() => {
       ideaInputRef.current?.focus();
       ideaInputRef.current?.select();
-    }, 120);
+    }, 220);
   }
 
   async function handleAddIdea(e: React.FormEvent<HTMLFormElement>) {
@@ -186,7 +185,7 @@ export function PlannerWorkspace() {
   const thisWeekSection = (
     <section
       key="this-week-section"
-      className={cn("focus-card p-5 lg:col-span-7", ideasOnTop ? "order-2" : "order-1")}
+      className="focus-card p-5 lg:col-span-7"
     >
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[15px] font-semibold">{weekLabel}</span>
@@ -385,11 +384,9 @@ export function PlannerWorkspace() {
 
   const ideasSection = (
     <section
+      ref={ideasSectionRef}
       key="ideas-section"
-      className={cn(
-        "rounded-[20px] border border-[#D8CEFF] bg-[#F3F0FF] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_20px_rgba(124,92,191,0.12)] dark:border-[#3A346B] dark:bg-[#1E1B38] lg:col-span-5",
-        ideasOnTop ? "order-1" : "order-2"
-      )}
+      className="scroll-mt-24 rounded-[20px] border border-[#D8CEFF] bg-[#F3F0FF] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_20px_rgba(124,92,191,0.12)] dark:border-[#3A346B] dark:bg-[#1E1B38] lg:col-span-5"
     >
       <h3 className="flex items-center gap-2 text-lg font-semibold text-[#4C3585] dark:text-[#DDD6FE]">
         <Lightbulb className="h-5 w-5 text-[#7C5CBF] dark:text-[#C4B5FD]" />
@@ -399,7 +396,7 @@ export function PlannerWorkspace() {
         Capture an idea now; turn it into a task or goal when you are ready.
       </p>
 
-      <form onSubmit={handleAddIdea} className="mt-3.5 space-y-2.5">
+      <form onSubmit={handleAddIdea} autoComplete="off" className="mt-3.5 space-y-2.5">
         <textarea
           ref={ideaInputRef}
           value={ideaText}
@@ -408,8 +405,11 @@ export function PlannerWorkspace() {
           dir="auto"
           autoComplete="off"
           autoCorrect="off"
+          autoCapitalize="off"
           spellCheck={false}
           data-lpignore="true"
+          data-1p-ignore="true"
+          data-bwignore="true"
           data-form-type="other"
           className="min-h-[92px] w-full resize-y rounded-2xl border border-[#D8CEFF] bg-white px-3.5 py-3 text-[15px] text-foreground outline-none focus:border-[#7C5CBF] dark:border-[#3A346B] dark:bg-[#141128]"
         />
@@ -473,14 +473,9 @@ export function PlannerWorkspace() {
 
   return (
     <div className="w-full min-w-0 overflow-x-hidden">
-      <FocusHeader title="Focus" subtitle="Clarity over brain fog" />
+      <FocusHeader title="Planner" subtitle="Plan your ideas" />
 
       <div className="space-y-5 px-4 pt-5 pb-8 md:px-0">
-        <div>
-          <h2 className="text-[28px] font-bold tracking-tight">Planner</h2>
-          <p className="text-sm text-muted-foreground">{monthLabel}</p>
-        </div>
-
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           {thisWeekSection}
           {ideasSection}

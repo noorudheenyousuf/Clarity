@@ -42,8 +42,15 @@ export function TasksWorkspace() {
   );
 
   const activeTasks = React.useMemo(
-    () => tasks.filter((t) => !t.deleted_at && !t.archived_at),
-    [tasks]
+    () =>
+      tasks.filter(
+        (t) =>
+          !t.deleted_at &&
+          !t.archived_at &&
+          t.scheduled_date !== todayStr &&
+          t.scheduled_date !== tomorrowStr
+      ),
+    [tasks, todayStr, tomorrowStr]
   );
 
   const groups = React.useMemo(() => {

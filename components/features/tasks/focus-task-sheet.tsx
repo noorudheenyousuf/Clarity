@@ -110,7 +110,7 @@ export function FocusTaskSheet({
       titleId="focus-task-sheet-title"
       closeLabel="Close task sheet"
     >
-      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <form onSubmit={handleSubmit} autoComplete="off" className="space-y-5" noValidate>
         {error && (
           <p
             role="alert"

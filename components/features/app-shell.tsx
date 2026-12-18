@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarCheck2,
   CalendarDays,
+  Lightbulb,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -25,6 +26,7 @@ const PRIMARY_TABS = [
   { href: "/", label: "Today", icon: CalendarCheck2 },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/planner", label: "Planner", icon: CalendarDays },
+  { href: "/ideas", label: "Ideas", icon: Lightbulb },
 ] as const;
 
 interface AppShellProps {
@@ -179,7 +181,7 @@ function AppShellInner({ children }: AppShellProps) {
               prefetch={true}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-w-[82px] flex-col items-center gap-0.5 rounded-2xl px-4 py-1.5 text-xs transition-transform active:scale-95",
+                "flex min-w-[68px] flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-xs transition-transform active:scale-95",
                 active
                   ? "bg-surface font-semibold text-primary"
                   : "text-muted-foreground hover:text-foreground"

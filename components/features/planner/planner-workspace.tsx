@@ -23,6 +23,7 @@ import {
 import type { GoogleCalendarEvent } from "@/lib/integrations/google-calendar";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
+import { IdeaCapturePanel } from "@/components/features/planner/idea-capture-panel";
 import { TaskCard } from "@/components/features/tasks/task-card";
 import { TaskFormDialog } from "@/components/features/tasks/task-form-dialog";
 import { RescheduleDialog } from "@/components/features/tasks/reschedule-dialog";
@@ -289,6 +290,8 @@ export function PlannerWorkspace() {
           </div>
         </div>
       </div>
+
+      <IdeaCapturePanel />
 
       {/* Google Calendar Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-subtle px-4 py-2.5 text-xs">

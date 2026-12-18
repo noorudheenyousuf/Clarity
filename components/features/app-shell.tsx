@@ -3,7 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck2, LogOut, Target, User } from "lucide-react";
+import {
+  CalendarCheck2,
+  CalendarDays,
+  LogOut,
+  Target,
+  User,
+} from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import {
   HeaderSunThemeToggle,
@@ -17,6 +23,7 @@ import {
 const PRIMARY_TABS = [
   { href: "/", label: "Today", icon: CalendarCheck2 },
   { href: "/goals", label: "Goals", icon: Target },
+  { href: "/planner", label: "Planner", icon: CalendarDays },
 ] as const;
 
 interface AppShellProps {
@@ -43,7 +50,7 @@ function AppShellInner({ children }: AppShellProps) {
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
-      {/* Desktop / Tablet Sidebar (minimal 2-tab Focus navigation) */}
+      {/* Desktop / Tablet Sidebar */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="bg-primary px-5 py-5 text-primary-foreground">
           <p className="text-xl font-bold tracking-tight">Focus</p>
@@ -115,7 +122,7 @@ function AppShellInner({ children }: AppShellProps) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Blue Header with Top 2 Tabs (Today | Goals) */}
+        {/* Mobile Header */}
         <header className="sticky top-0 z-30 bg-primary px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] text-primary-foreground md:hidden">
           <div className="flex items-start justify-between gap-3 pb-3">
             <div>
@@ -193,8 +200,17 @@ function AppShellInner({ children }: AppShellProps) {
             </div>
           </div>
 
-          {/* Integrated Top 2 Tabs inside Blue Header */}
-          <nav aria-label="Primary tabs" className="flex items-center gap-2">
+        </header>
+
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-24 sm:px-6 md:pb-5">
+          {children}
+        </main>
+
+        <nav
+          aria-label="Primary tabs"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        >
+          <div className="mx-auto flex max-w-2xl items-stretch justify-around px-3">
             {PRIMARY_TABS.map(({ href, label, icon: Icon }) => {
               const active = isActive(href);
               return (
@@ -204,23 +220,19 @@ function AppShellInner({ children }: AppShellProps) {
                   prefetch={true}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-[44px] items-center gap-2 rounded-t-xl px-4 text-sm font-medium transition-transform active:scale-95",
+                    "flex min-h-16 min-w-20 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                     active
-                      ? "border-b-2 border-primary-foreground bg-primary-foreground/15 text-primary-foreground"
-                      : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-5 w-5" aria-hidden="true" />
                   <span>{label}</span>
                 </Link>
               );
             })}
-          </nav>
-        </header>
-
-        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:px-6">
-          {children}
-        </main>
+          </div>
+        </nav>
       </div>
     </div>
   );

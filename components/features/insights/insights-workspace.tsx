@@ -458,7 +458,7 @@ export function InsightsWorkspace() {
                       <BidiText text={goal.title} className="font-medium" />
                       <span className="text-xs text-muted-foreground">
                         {progress.completedMilestones}/{progress.totalMilestones}{" "}
-                        milestones · {progress.percentage}%
+                        topics · {progress.percentage}%
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-surface">

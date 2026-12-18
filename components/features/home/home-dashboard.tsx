@@ -105,7 +105,7 @@ export function HomeDashboard() {
           }
         }}
         style={{ backgroundColor: tint, borderColor: border }}
-        className="focus-card flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-transform active:scale-[0.985]"
+        className="focus-card flex w-full min-w-0 cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-transform active:scale-[0.985]"
       >
         <button
           type="button"
@@ -146,20 +146,28 @@ export function HomeDashboard() {
   }
 
   return (
-    <div>
+    <div className="w-full min-w-0 overflow-x-hidden">
       <FocusHeader
         title="Focus"
         subtitle="Clarity over brain fog"
         tallBottom
       />
 
-      {/* Overlapping Greeting Card */}
-      <div className="relative z-10 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border border-border bg-card px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_10px_28px_rgba(37,73,127,0.16)] md:mx-0 md:mt-5 md:px-6 md:py-5">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground md:text-sm">
+      {/* Overlapping Green Greeting Card (Focus_Today_v4.html) */}
+      <div
+        style={{
+          background: "linear-gradient(135deg, #1A9455, #116B3C)",
+          borderColor: "#4CC584",
+          boxShadow:
+            "0 1px 2px rgba(6,60,32,0.2), 0 12px 28px rgba(17,107,60,0.36)",
+        }}
+        className="relative z-10 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border px-4 py-3.5 text-white md:mx-0 md:mt-5 md:px-6 md:py-5"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium text-[#D8F5E4] md:text-sm">
             {formatLongDate(todayStr)}
           </p>
-          <h2 className="mt-0.5 truncate text-[17px] font-semibold md:text-xl">
+          <h2 className="mt-0.5 truncate text-[17px] font-semibold text-white md:text-xl">
             {greeting}
           </h2>
         </div>
@@ -168,18 +176,18 @@ export function HomeDashboard() {
           role="img"
           aria-label={`${progress.percentage} percent of today's tasks done`}
           style={{
-            background: `conic-gradient(var(--primary) ${progress.percentage}%, var(--border-color) 0)`,
+            background: `conic-gradient(#FFFFFF ${progress.percentage}%, rgba(255,255,255,0.3) 0)`,
           }}
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
         >
-          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-card text-xs font-semibold">
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#12763F] text-xs font-semibold text-white">
             {progress.percentage}%
           </span>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="px-4 pt-6 pb-4 md:px-0 md:pt-7">
+      <div className="min-w-0 px-4 pt-6 pb-4 md:px-0 md:pt-7">
         {loading ? (
           <div className="focus-card py-10 text-center text-sm text-muted-foreground">
             Loading your day...
@@ -189,9 +197,9 @@ export function HomeDashboard() {
             {error}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
             {/* TODAY Section */}
-            <section aria-labelledby="today-heading">
+            <section aria-labelledby="today-heading" className="min-w-0">
               <div className="mb-3 flex items-center justify-between">
                 <h3
                   id="today-heading"
@@ -232,7 +240,7 @@ export function HomeDashboard() {
             </section>
 
             {/* TOMORROW Section */}
-            <section aria-labelledby="tomorrow-heading">
+            <section aria-labelledby="tomorrow-heading" className="min-w-0">
               <div className="mb-3 flex items-center justify-between">
                 <h3
                   id="tomorrow-heading"

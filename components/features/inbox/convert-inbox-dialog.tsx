@@ -144,7 +144,7 @@ export function ConvertInboxDialog({ item, onClose }: ConvertInboxDialogProps) {
             >
               <option value="task">Task</option>
               <option value="goal">Goal</option>
-              <option value="milestone">Milestone (inside a Goal)</option>
+              <option value="milestone">Topic (inside a Goal)</option>
               <option value="goal_task">Goal Task (linked to a Goal)</option>
             </select>
           </div>

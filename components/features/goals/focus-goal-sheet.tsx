@@ -35,8 +35,8 @@ interface FocusGoalSheetProps {
 
 /**
  * Tall bottom-to-top goal editor matching focus-goals-sheet.html:
- * Goal title, Milestones (add/check/edit/reorder/delete), evenly-justified
- * 5 Card Colours, and Save changes.
+ * Goal title, Topics (add/edit/reorder/delete with bullet points),
+ * evenly-justified 5 Card Colours, and Save changes.
  */
 export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
   const {
@@ -224,17 +224,22 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
             placeholder="e.g. Memorise Juz Amma"
             maxLength={120}
             dir="auto"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            data-lpignore="true"
+            data-form-type="other"
             className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold text-foreground outline-none focus:border-primary"
           />
         </div>
 
-        {/* 2. Milestones */}
+        {/* 2. Topics */}
         <div>
           <label
             htmlFor="focus-milestone-input"
             className="mb-2 block text-[13px] font-medium text-muted-foreground"
           >
-            Milestones
+            Topics
           </label>
 
           <div className="flex items-center gap-2 border-b-2 border-border pb-1 focus-within:border-primary">
@@ -248,15 +253,20 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
                   addDraftMilestone();
                 }
               }}
-              placeholder="Add a milestone…"
+              placeholder="Add a topic…"
               dir="auto"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-form-type="other"
               maxLength={120}
               className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base text-foreground outline-none"
             />
             <button
               type="button"
               onClick={addDraftMilestone}
-              aria-label="Add milestone"
+              aria-label="Add topic"
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-opacity",
                 newMilestoneText.trim() ? "opacity-100" : "opacity-35"
@@ -269,34 +279,21 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
           <div className="mt-2">
             {drafts.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">
-                No milestones yet
+                No topics yet
               </p>
             ) : (
               drafts.map((item, idx) => (
                 <div
                   key={item.key}
-                  className="flex items-center gap-1.5 border-b border-border/60 py-2 last:border-b-0"
+                  className="flex items-center gap-2 border-b border-border/60 py-2 last:border-b-0"
                 >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDrafts((prev) =>
-                        prev.map((d, i) =>
-                          i === idx ? { ...d, completed: !d.completed } : d
-                        )
-                      )
-                    }
-                    aria-label="Mark milestone done"
-                    aria-pressed={item.completed}
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      "mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                      item.completed
-                        ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
-                        : "border-[#B6C4D8] bg-card text-transparent"
+                      "ml-1 h-2.5 w-2.5 shrink-0 rounded-full",
+                      item.completed ? "bg-[#2E9E6B]" : "bg-primary"
                     )}
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
+                  />
 
                   <input
                     value={item.title}
@@ -308,7 +305,12 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
                       )
                     }
                     dir="auto"
-                    aria-label="Milestone title"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    data-lpignore="true"
+                    data-form-type="other"
+                    aria-label="Topic title"
                     className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-1.5 text-[15px] text-foreground outline-none focus:bg-subtle"
                   />
 
@@ -333,7 +335,7 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
                   <button
                     type="button"
                     onClick={() => removeDraft(idx)}
-                    aria-label="Delete milestone"
+                    aria-label="Delete topic"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger hover:bg-danger/10"
                   >
                     <Trash2 className="h-4 w-4" />

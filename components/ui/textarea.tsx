@@ -4,10 +4,25 @@ import { cn } from "@/lib/utils/cn";
 export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>;
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, dir = "auto", ...props }, ref) => {
+  (
+    {
+      className,
+      dir = "auto",
+      autoComplete = "off",
+      autoCorrect = "off",
+      spellCheck = false,
+      ...props
+    },
+    ref
+  ) => {
     return (
       <textarea
         dir={dir}
+        autoComplete={autoComplete}
+        autoCorrect={autoCorrect}
+        spellCheck={spellCheck}
+        data-lpignore="true"
+        data-form-type="other"
         ref={ref}
         className={cn(
           "flex min-h-[96px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",

@@ -283,18 +283,18 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
         </CardContent>
       </Card>
 
-      {/* Milestones */}
+      {/* Topics */}
       <Card>
         <CardHeader>
-          <CardTitle>Milestones</CardTitle>
+          <CardTitle>Topics</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleAddMilestone} className="flex gap-2" noValidate>
             <Input
-              placeholder="Add a milestone..."
+              placeholder="Add a topic..."
               value={milestoneTitle}
               onChange={(e) => setMilestoneTitle(e.target.value)}
-              aria-label="New milestone title"
+              aria-label="New topic title"
             />
             <Button type="submit" disabled={addingMilestone}>
               {addingMilestone ? (
@@ -311,7 +311,7 @@ export function GoalDetail({ goalId }: GoalDetailProps) {
 
           {goalMilestones.length === 0 ? (
             <p className="py-2 text-xs text-muted-foreground">
-              No milestones yet. Add milestones to track key checkpoints.
+              No topics yet. Add topics to track key checkpoints.
             </p>
           ) : (
             <ul className="space-y-2">

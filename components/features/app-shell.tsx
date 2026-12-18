@@ -50,7 +50,7 @@ function AppShellInner({ children }: AppShellProps) {
   };
 
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
+    <div className="flex min-h-dvh w-full max-w-full overflow-x-hidden bg-background text-foreground">
       {/* Desktop / Tablet Collapsible Sidebar */}
       <aside
         className={cn(
@@ -159,8 +159,8 @@ function AppShellInner({ children }: AppShellProps) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="mx-auto w-full max-w-5xl flex-1 pb-28 md:px-8 md:py-6 md:pb-12">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 pb-28 md:px-8 md:py-6 md:pb-12">
           {children}
         </main>
       </div>

@@ -288,7 +288,7 @@ export function TaskFormDialog({
             {goalId && (
               <div className="space-y-1.5">
                 <label htmlFor="task-milestone" className="text-sm font-medium">
-                  Milestone / Chapter
+                  Topic
                 </label>
                 <select
                   id="task-milestone"
@@ -296,7 +296,7 @@ export function TaskFormDialog({
                   onChange={(e) => setMilestoneId(e.target.value)}
                   className="flex min-h-[44px] w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
                 >
-                  <option value="">No milestone</option>
+                  <option value="">No topic</option>
                   {goalMilestones.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.title}

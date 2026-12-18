@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { ChevronRight, Pencil, Plus, Target } from "lucide-react";
+import { Check, ChevronRight, Pencil, Plus, Target } from "lucide-react";
 import { getCardColorSpec } from "@/lib/domain/card-colors";
 import { sortMilestones } from "@/lib/domain/goals";
 import { cn } from "@/lib/utils/cn";
@@ -16,7 +16,14 @@ export function GoalsWorkspace() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
-  const { loading, error, goals, milestones, cardColors } = useClarity();
+  const {
+    loading,
+    error,
+    goals,
+    milestones,
+    cardColors,
+    toggleMilestoneComplete,
+  } = useClarity();
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [editingGoal, setEditingGoal] = React.useState<Goal | null>(null);
@@ -26,14 +33,8 @@ export function GoalsWorkspace() {
     [goals]
   );
 
-  React.useEffect(() => {
-    if (!expandedId && visibleGoals.length > 0) {
-      setExpandedId(visibleGoals[0]!.id);
-    }
-  }, [expandedId, visibleGoals]);
-
   return (
-    <div>
+    <div className="w-full min-w-0 overflow-x-hidden">
       <FocusHeader title="Goals" subtitle="Small steps, big direction" />
 
       <div className="px-4 pt-6 pb-8 md:px-0">
@@ -50,7 +51,7 @@ export function GoalsWorkspace() {
             <Target className="mx-auto mb-2 h-7 w-7 text-primary" />
             <p className="text-base font-semibold">No goals yet</p>
             <p className="mt-1 mb-4 text-sm text-muted-foreground">
-              Tap + to create a long-term goal with milestones.
+              Tap + to create a long-term goal with topics.
             </p>
             <button
               type="button"
@@ -68,13 +69,13 @@ export function GoalsWorkspace() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
             {visibleGoals.map((goal) => {
               const isOpen = expandedId === goal.id;
-              const goalMilestones = sortMilestones(
+              const goalTopics = sortMilestones(
                 milestones.filter(
                   (m) => !m.deleted_at && m.goal_id === goal.id
                 )
               );
-              const total = goalMilestones.length;
-              const done = goalMilestones.filter((m) => m.completed).length;
+              const total = goalTopics.length;
+              const done = goalTopics.filter((m) => m.completed).length;
               const pct = total === 0 ? 0 : Math.round((done / total) * 100);
 
               const colorSpec = getCardColorSpec(cardColors[goal.id]);
@@ -87,7 +88,7 @@ export function GoalsWorkspace() {
                 <section
                   key={goal.id}
                   style={{ backgroundColor: tint, borderColor: border }}
-                  className="focus-card overflow-hidden transition-colors"
+                  className="focus-card min-w-0 overflow-hidden transition-colors"
                 >
                   <button
                     type="button"
@@ -129,6 +130,16 @@ export function GoalsWorkspace() {
                         }}
                       />
                     </div>
+
+                    {/* Left: % badge | Right: Topics x/y badge (distinct colors) */}
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-full bg-[#E6F0FC] px-2.5 py-0.5 text-xs font-semibold text-[#25497F] dark:bg-[#25344D] dark:text-[#93C5FD]">
+                        {pct}%
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-[#FDF0DC] px-2.5 py-0.5 text-xs font-semibold text-[#A8620F] dark:bg-[#3A2812] dark:text-[#FCD34D]">
+                        Topics {done}/{total}
+                      </span>
+                    </div>
                   </button>
 
                   {isOpen && (
@@ -136,31 +147,42 @@ export function GoalsWorkspace() {
                       style={{ borderColor: border }}
                       className="border-t px-4 pt-3.5 pb-4"
                     >
-                      <ul className="ml-5 flex flex-col gap-3">
-                        {goalMilestones.length === 0 ? (
+                      <ul className="flex flex-col gap-2.5">
+                        {goalTopics.length === 0 ? (
                           <li className="text-sm text-muted-foreground">
-                            No milestones yet
+                            No topics yet
                           </li>
                         ) : (
-                          goalMilestones.map((m) => (
+                          goalTopics.map((topic) => (
                             <li
-                              key={m.id}
-                              className={cn(
-                                "flex items-center gap-2.5 text-[15px] leading-snug",
-                                m.completed &&
-                                  "text-muted-foreground line-through"
-                              )}
+                              key={topic.id}
+                              className="flex items-center gap-2.5 text-[15px] leading-snug"
                             >
-                              <span
-                                aria-hidden="true"
-                                className="h-[7px] w-[7px] shrink-0 rounded-full"
-                                style={{
-                                  backgroundColor: m.completed
-                                    ? "#2E9E6B"
-                                    : colorSpec.hex,
-                                }}
+                              <button
+                                type="button"
+                                onClick={() => void toggleMilestoneComplete(topic)}
+                                aria-label={
+                                  topic.completed
+                                    ? `Mark "${topic.title}" incomplete`
+                                    : `Complete "${topic.title}"`
+                                }
+                                aria-pressed={topic.completed}
+                                className={cn(
+                                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+                                  topic.completed
+                                    ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
+                                    : "border-[#B6C4D8] bg-card text-transparent hover:border-primary"
+                                )}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <BidiText
+                                text={topic.title}
+                                className={cn(
+                                  topic.completed &&
+                                    "text-muted-foreground line-through"
+                                )}
                               />
-                              <BidiText text={m.title} />
                             </li>
                           ))
                         )}

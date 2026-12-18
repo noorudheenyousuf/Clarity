@@ -3,173 +3,303 @@
 import * as React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { Check, ChevronRight, Pencil } from "lucide-react";
-import { filterTasksByView } from "@/lib/domain/tasks";
+import { useTheme } from "next-themes";
+import {
+  CalendarCheck2,
+  Check,
+  ChevronRight,
+  Clock,
+  Plus,
+  Sunrise,
+} from "lucide-react";
+import { getCardColorSpec } from "@/lib/domain/card-colors";
+import { getGreeting } from "@/lib/domain/dates";
+import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
-import { TaskFormDialog } from "@/components/features/tasks/task-form-dialog";
+import { FocusHeader } from "@/components/features/focus-header";
+import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
 import { BidiText } from "@/components/ui/bidi-text";
-import { Card } from "@/components/ui/card";
 import type { Task } from "@/types";
 
-function formatTaskSchedule(task: Task): string {
-  if (!task.scheduled_date) return "Unscheduled";
-
-  const [year, month, day] = task.scheduled_date.split("-").map(Number);
-  if (!year || !month || !day) return task.scheduled_date;
-
-  const date = format(new Date(year, month - 1, day), "d MMM yyyy");
-  if (!task.scheduled_time) return date;
-
-  const [hours, minutes] = task.scheduled_time.split(":").map(Number);
-  if (
-    hours === undefined ||
-    minutes === undefined ||
-    Number.isNaN(hours) ||
-    Number.isNaN(minutes) ||
-    hours < 0 ||
-    hours > 23 ||
-    minutes < 0 ||
-    minutes > 59
-  ) {
-    return `${date} · ${task.scheduled_time}`;
-  }
-
-  return `${date} · ${format(new Date(2000, 0, 1, hours, minutes), "h:mm a")}`;
+function formatLongDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  return format(new Date(y, m - 1, d), "EEEE, d MMMM yyyy");
 }
 
-interface TaskSectionProps {
-  title: string;
-  tasks: Task[];
-  onToggle: (task: Task) => void;
-  onEdit: (task: Task) => void;
-}
-
-function TaskSection({ title, tasks, onToggle, onEdit }: TaskSectionProps) {
-  return (
-    <section aria-label={title} className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-xs text-muted-foreground">
-          {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
-        </span>
-      </div>
-
-      {tasks.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
-          No tasks scheduled.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {tasks.map((task) => {
-            const isCompleted = task.status === "completed";
-            return (
-              <li key={task.id}>
-                <Card className="flex items-start gap-3 p-3.5">
-                  <button
-                    type="button"
-                    onClick={() => onToggle(task)}
-                    aria-label={
-                      isCompleted
-                        ? `Mark "${task.title}" pending`
-                        : `Complete "${task.title}"`
-                    }
-                    className={cn(
-                      "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors",
-                      isCompleted
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-card text-transparent hover:border-primary"
-                    )}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <BidiText
-                      as="p"
-                      text={task.title}
-                      className={cn(
-                        "break-words text-start text-sm font-medium leading-snug",
-                        isCompleted && "text-muted-foreground line-through"
-                      )}
-                    />
-                    <p className="text-[11px] leading-4 text-muted-foreground">
-                      {formatTaskSchedule(task)}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onEdit(task)}
-                    aria-label={`Edit "${task.title}"`}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
+function formatTimeDisplay(timeStr: string | null): string {
+  if (!timeStr) return "Anytime";
+  const [hhRaw, mmRaw] = timeStr.split(":");
+  const hh = Number(hhRaw);
+  const mm = Number(mmRaw);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return timeStr;
+  const suffix = hh >= 12 ? "PM" : "AM";
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${h12}:${String(mm).padStart(2, "0")} ${suffix}`;
 }
 
 export function HomeDashboard() {
-  const { tasks, todayStr, toggleTaskComplete } = useClarity();
-  const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
+  const {
+    loading,
+    error,
+    userName,
+    profile,
+    tasks,
+    cardColors,
+    todayStr,
+    toggleTaskComplete,
+  } = useClarity();
+
+  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
 
   const todayTasks = React.useMemo(
     () => filterTasksByView(tasks, "today", todayStr),
     [tasks, todayStr]
   );
+
   const tomorrowTasks = React.useMemo(
     () => filterTasksByView(tasks, "tomorrow", todayStr),
     [tasks, todayStr]
   );
-  const dateLabel = React.useMemo(() => {
-    const [year, month, day] = todayStr.split("-").map(Number);
-    return year && month && day
-      ? format(new Date(year, month - 1, day), "EEEE, d MMMM yyyy")
-      : todayStr;
-  }, [todayStr]);
+
+  const progress = React.useMemo(
+    () => getTodayProgress(tasks, todayStr),
+    [tasks, todayStr]
+  );
+
+  const displayName =
+    profile?.full_name?.trim() || userName?.trim() || "";
+  const greeting = `${getGreeting()}${displayName ? `, ${displayName}` : ""}`;
+
+  function openNewTask() {
+    setSelectedTask(null);
+    setSheetOpen(true);
+  }
+
+  function openEditTask(task: Task) {
+    setSelectedTask(task);
+    setSheetOpen(true);
+  }
+
+  function renderTaskCard(task: Task) {
+    const done = task.status === "completed";
+    const colorSpec = getCardColorSpec(cardColors[task.id]);
+    const tint = isDark ? colorSpec.tintDark : colorSpec.tintLight;
+    const border = isDark ? colorSpec.borderDark : colorSpec.borderLight;
+
+    return (
+      <div
+        key={task.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => openEditTask(task)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openEditTask(task);
+          }
+        }}
+        style={{ backgroundColor: tint, borderColor: border }}
+        className="focus-card flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-transform active:scale-[0.985]"
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void toggleTaskComplete(task);
+          }}
+          aria-label={
+            done ? `Mark "${task.title}" pending` : `Mark "${task.title}" done`
+          }
+          aria-pressed={done}
+          className={cn(
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+            done
+              ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
+              : "border-[#B6C4D8] bg-card text-transparent hover:border-primary"
+          )}
+        >
+          <Check className="h-4 w-4" />
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <BidiText
+            as="p"
+            text={task.title}
+            className={cn(
+              "truncate text-[15px] font-semibold",
+              done && "text-muted-foreground line-through"
+            )}
+          />
+          <span className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            {formatTimeDisplay(task.scheduled_time)}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Today</h1>
-        <p className="text-sm text-muted-foreground">{dateLabel}</p>
-      </header>
-
-      <TaskSection
-        title="Today"
-        tasks={todayTasks}
-        onToggle={(task) => void toggleTaskComplete(task)}
-        onEdit={setEditingTask}
+    <div>
+      <FocusHeader
+        title="Focus"
+        subtitle="Clarity over brain fog"
+        tallBottom
       />
 
-      <TaskSection
-        title="Tomorrow"
-        tasks={tomorrowTasks}
-        onToggle={(task) => void toggleTaskComplete(task)}
-        onEdit={setEditingTask}
-      />
+      {/* Overlapping Greeting Card */}
+      <div className="relative z-10 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border border-border bg-card px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_10px_28px_rgba(37,73,127,0.16)] md:mx-0 md:mt-5 md:px-6 md:py-5">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground md:text-sm">
+            {formatLongDate(todayStr)}
+          </p>
+          <h2 className="mt-0.5 truncate text-[17px] font-semibold md:text-xl">
+            {greeting}
+          </h2>
+        </div>
 
-      <div className="pt-1 text-center">
-        <Link
-          href="/tasks?view=all"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-medium text-primary hover:bg-surface"
+        <div
+          role="img"
+          aria-label={`${progress.percentage} percent of today's tasks done`}
+          style={{
+            background: `conic-gradient(var(--primary) ${progress.percentage}%, var(--border-color) 0)`,
+          }}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
         >
-          View all tasks
-          <ChevronRight className="h-4 w-4" />
-        </Link>
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-card text-xs font-semibold">
+            {progress.percentage}%
+          </span>
+        </div>
       </div>
 
-      <TaskFormDialog
-        open={Boolean(editingTask)}
-        onClose={() => setEditingTask(null)}
-        task={editingTask}
+      {/* Main Content */}
+      <div className="px-4 pt-6 pb-4 md:px-0 md:pt-7">
+        {loading ? (
+          <div className="focus-card py-10 text-center text-sm text-muted-foreground">
+            Loading your day...
+          </div>
+        ) : error ? (
+          <div className="focus-card py-8 text-center text-sm text-danger">
+            {error}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+            {/* TODAY Section */}
+            <section aria-labelledby="today-heading">
+              <div className="mb-3 flex items-center justify-between">
+                <h3
+                  id="today-heading"
+                  className="flex items-center gap-2 text-[17px] font-semibold md:text-lg"
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#3B6EB0]" />
+                  <span>Today</span>
+                </h3>
+                <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {todayTasks.length}{" "}
+                  {todayTasks.length === 1 ? "task" : "tasks"}
+                </span>
+              </div>
+
+              {todayTasks.length === 0 ? (
+                <div className="focus-card border-[#BFD6F3] bg-gradient-to-b from-card to-surface px-4 py-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_rgba(37,73,127,0.16)] dark:border-border">
+                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#D6E6FA] text-[#25497F] dark:bg-surface dark:text-primary">
+                    <CalendarCheck2 className="h-6 w-6" />
+                  </div>
+                  <h4 className="text-base font-semibold">Plan your day</h4>
+                  <p className="mt-0.5 mb-3.5 text-sm text-muted-foreground">
+                    Nothing scheduled for today yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openNewTask}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-white shadow-[0_4px_10px_rgba(59,110,176,0.4)] transition-transform active:scale-95"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add task
+                  </button>
+                </div>
+              ) : (
+                <div className="grid gap-2.5">
+                  {todayTasks.map((task) => renderTaskCard(task))}
+                </div>
+              )}
+            </section>
+
+            {/* TOMORROW Section */}
+            <section aria-labelledby="tomorrow-heading">
+              <div className="mb-3 flex items-center justify-between">
+                <h3
+                  id="tomorrow-heading"
+                  className="flex items-center gap-2 text-[17px] font-semibold md:text-lg"
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#E08A1E]" />
+                  <span>Tomorrow</span>
+                </h3>
+                <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {tomorrowTasks.length}{" "}
+                  {tomorrowTasks.length === 1 ? "task" : "tasks"}
+                </span>
+              </div>
+
+              {tomorrowTasks.length === 0 ? (
+                <div className="focus-card flex items-center gap-3 p-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#FDF0DC] text-[#A8620F]">
+                    <Sunrise className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-[15px] font-semibold">
+                      A clear day ahead
+                    </p>
+                    <p className="text-[13px] text-muted-foreground">
+                      Add something to get a head start.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-2.5">
+                  {tomorrowTasks.map((task) => renderTaskCard(task))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        <div className="mt-6 text-center">
+          <Link
+            href="/tasks"
+            prefetch={true}
+            className="inline-flex min-h-[44px] items-center gap-1 text-[15px] font-semibold text-primary hover:underline"
+          >
+            <span>View all tasks</span>
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Floating "+" Add Task Button */}
+      <button
+        type="button"
+        onClick={openNewTask}
+        aria-label="Add task"
+        className="fixed right-4 bottom-24 z-30 flex h-[54px] w-[54px] items-center justify-center rounded-[18px] bg-primary text-white shadow-[0_8px_18px_rgba(59,110,176,0.5)] transition-transform hover:opacity-95 active:scale-95 md:right-8 md:bottom-8"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
+
+      <FocusTaskSheet
+        open={sheetOpen}
+        onClose={() => {
+          setSheetOpen(false);
+          setSelectedTask(null);
+        }}
+        task={selectedTask}
+        defaultDate={todayStr}
       />
     </div>
   );

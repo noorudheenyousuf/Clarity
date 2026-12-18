@@ -211,6 +211,49 @@ export async function createMilestoneRecord(
   return next;
 }
 
+export async function updateMilestoneRecord(
+  milestoneId: string,
+  updates: { title?: string; completed?: boolean; order?: number },
+  current: ClaritySnapshot
+): Promise<ClaritySnapshot> {
+  const ts = nowIso();
+  const supabase = createSupabaseBrowserClient();
+
+  const patch: Record<string, unknown> = { ...updates, updated_at: ts };
+  if (typeof updates.completed === "boolean") {
+    patch.completed_at = updates.completed ? ts : null;
+  }
+
+  if (current.storageMode === "supabase" && supabase) {
+    const { error } = await supabase
+      .from("milestones")
+      .update(patch)
+      .eq("id", milestoneId);
+    if (error) throw new Error(error.message);
+  }
+
+  const next: ClaritySnapshot = {
+    ...current,
+    milestones: current.milestones.map((m) =>
+      m.id === milestoneId
+        ? {
+            ...m,
+            ...updates,
+            completed_at:
+              typeof updates.completed === "boolean"
+                ? updates.completed
+                  ? ts
+                  : null
+                : m.completed_at,
+            updated_at: ts,
+          }
+        : m
+    ),
+  };
+  if (current.storageMode === "local") writeLocalSnapshot(next);
+  return next;
+}
+
 export async function toggleMilestoneCompleteRecord(
   milestone: Milestone,
   current: ClaritySnapshot

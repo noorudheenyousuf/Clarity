@@ -1,582 +1,593 @@
 "use client";
 
 import * as React from "react";
+import { format } from "date-fns";
+import { useTheme } from "next-themes";
 import {
-  Calendar as CalendarIcon,
+  ArrowRightCircle,
+  Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
+  Lightbulb,
+  Loader2,
   Plus,
-  RefreshCw,
+  Trash2,
+  X,
 } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/db/supabase/client";
-import { formatDisplayDate } from "@/lib/domain/dates";
+import { getCardColorSpec } from "@/lib/domain/card-colors";
 import {
-  getMonthGridDates,
-  getPlannerHeaderLabel,
-  getTaskVisualStatus,
   getWeekDates,
   groupTasksByDate,
   navigatePlannerDate,
-  type PlannerView,
 } from "@/lib/domain/planner";
-import type { GoogleCalendarEvent } from "@/lib/integrations/google-calendar";
+import { inboxItemCreateSchema } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
-import { IdeaCapturePanel } from "@/components/features/planner/idea-capture-panel";
-import { TaskCard } from "@/components/features/tasks/task-card";
-import { TaskFormDialog } from "@/components/features/tasks/task-form-dialog";
-import { RescheduleDialog } from "@/components/features/tasks/reschedule-dialog";
-import { Badge } from "@/components/ui/badge";
+import { FocusHeader } from "@/components/features/focus-header";
+import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
 import { BidiText } from "@/components/ui/bidi-text";
+import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Task } from "@/types";
+import { Input } from "@/components/ui/input";
+import type { InboxItem, Task } from "@/types";
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-const STATUS_PILL_STYLES = {
-  completed: "bg-success/15 text-success line-through",
-  overdue: "bg-warning/15 text-warning",
-  pending: "bg-surface text-primary",
-} as const;
+function parseDate(dateStr: string): Date {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1);
+}
 
 export function PlannerWorkspace() {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
   const {
-    profile,
-    categories,
     tasks,
-    reschedules,
+    inboxItems,
+    cardColors,
     todayStr,
+    createInboxItem,
+    markInboxItemConverted,
+    deleteInboxItem,
+    createTask,
+    createGoal,
     toggleTaskComplete,
     rescheduleTask,
-    archiveTask,
     deleteTask,
   } = useClarity();
 
-  const [view, setView] = React.useState<PlannerView>("month");
-  const [anchorDate, setAnchorDate] = React.useState(todayStr);
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
-  const [draggedTaskId, setDraggedTaskId] = React.useState<string | null>(null);
+  const [ideaText, setIdeaText] = React.useState("");
+  const [addingIdea, setAddingIdea] = React.useState(false);
 
-  const [formOpen, setFormOpen] = React.useState(false);
+  // Task bottom sheet
+  const [taskSheetOpen, setTaskSheetOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
-  const [reschedulingTask, setReschedulingTask] = React.useState<Task | null>(
+
+  // Convert idea bottom sheet
+  const [convertingIdea, setConvertingIdea] = React.useState<InboxItem | null>(
     null
   );
-
-  // Google Calendar state
-  const [gcalConnected, setGcalConnected] = React.useState(false);
-  const [gcalEvents, setGcalEvents] = React.useState<GoogleCalendarEvent[]>([]);
-  const [gcalLoading, setGcalLoading] = React.useState(false);
-  const [gcalError, setGcalError] = React.useState<string | null>(null);
-  const [syncingTaskId, setSyncingTaskId] = React.useState<string | null>(null);
+  const [convertKind, setConvertKind] = React.useState<"Task" | "Goal">("Task");
+  const [convertDate, setConvertDate] = React.useState(todayStr);
+  const [converting, setConverting] = React.useState(false);
 
   React.useEffect(() => {
-    setAnchorDate(todayStr);
     setSelectedDate(todayStr);
   }, [todayStr]);
 
-  const categoryById = React.useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories]
+  const activeIdeas = React.useMemo(
+    () => inboxItems.filter((i) => !i.deleted_at && !i.archived),
+    [inboxItems]
   );
-
-  const rescheduleCounts = React.useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of reschedules) {
-      map.set(r.task_id, (map.get(r.task_id) ?? 0) + 1);
-    }
-    return map;
-  }, [reschedules]);
 
   const tasksByDate = React.useMemo(() => groupTasksByDate(tasks), [tasks]);
 
-  const gridDates = React.useMemo(() => {
-    if (view === "month") return getMonthGridDates(anchorDate);
-    if (view === "week") return getWeekDates(anchorDate);
-    return [selectedDate];
-  }, [view, anchorDate, selectedDate]);
+  const undatedTasks = React.useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          !t.deleted_at &&
+          !t.archived_at &&
+          t.scheduled_date === null &&
+          t.status === "pending"
+      ),
+    [tasks]
+  );
 
-  const loadCalendarEvents = React.useCallback(async () => {
-    if (gridDates.length === 0) return;
-    const first = gridDates[0]!;
-    const last = gridDates[gridDates.length - 1]!;
-    setGcalLoading(true);
-    setGcalError(null);
-    try {
-      const res = await fetch(
-        `/api/google-calendar/events?timeMin=${encodeURIComponent(
-          `${first}T00:00:00Z`
-        )}&timeMax=${encodeURIComponent(`${last}T23:59:59Z`)}`
-      );
-      const data = (await res.json()) as {
-        connected?: boolean;
-        events?: GoogleCalendarEvent[];
-        error?: string;
-      };
-      setGcalConnected(Boolean(data.connected));
-      setGcalEvents(data.events ?? []);
-      if (data.error) setGcalError(data.error);
-    } catch {
-      setGcalError("Unable to reach Google Calendar endpoint.");
-    } finally {
-      setGcalLoading(false);
-    }
-  }, [gridDates]);
+  const weekDates = React.useMemo(
+    () => getWeekDates(selectedDate),
+    [selectedDate]
+  );
 
-  React.useEffect(() => {
-    void loadCalendarEvents();
-  }, [loadCalendarEvents]);
+  const weekStart = weekDates[0] ?? selectedDate;
+  const weekEnd = weekDates[6] ?? selectedDate;
+  const isCurrentWeek = weekStart <= todayStr && todayStr <= weekEnd;
 
-  async function handleConnectGoogleCalendar() {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) {
-      setGcalError(
-        "Connect Supabase in .env.local first to enable Google Calendar OAuth."
-      );
-      return;
-    }
+  const weekLabel = isCurrentWeek
+    ? "This week"
+    : `${format(parseDate(weekStart), "MMM d")} – ${format(
+        parseDate(weekEnd),
+        weekStart.slice(0, 7) === weekEnd.slice(0, 7) ? "d" : "MMM d"
+      )}`;
 
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        scopes: "https://www.googleapis.com/auth/calendar.events",
-        queryParams: { access_type: "offline", prompt: "consent" },
-        redirectTo: `${window.location.origin}/auth/callback?next=/planner`,
-      },
+  const selectedDateObj = parseDate(selectedDate);
+  const monthLabel = format(selectedDateObj, "MMMM yyyy");
+  const selectedDayTitle = format(selectedDateObj, "EEE, MMM d");
+  const selectedDayTasks = tasksByDate.get(selectedDate) ?? [];
+
+  async function handleAddIdea(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const parsed = inboxItemCreateSchema.safeParse({
+      text: ideaText,
+      type: "note",
     });
-  }
+    if (!parsed.success) return;
 
-  async function handlePushTaskToCalendar(task: Task) {
-    if (!task.scheduled_date || !task.scheduled_time) return;
-    setSyncingTaskId(task.id);
-    setGcalError(null);
+    setAddingIdea(true);
     try {
-      const res = await fetch("/api/google-calendar/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: task.title,
-          description: task.description,
-          scheduled_date: task.scheduled_date,
-          scheduled_time: task.scheduled_time,
-          duration_minutes: task.duration_minutes,
-          timezone: profile?.timezone ?? "UTC",
-          google_event_id: task.google_event_id,
-        }),
-      });
-      const data = (await res.json()) as {
-        google_event_id?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setGcalError(data.error ?? "Failed to sync to Google Calendar.");
-      } else {
-        await loadCalendarEvents();
-      }
+      await createInboxItem(parsed.data);
+      setIdeaText("");
     } finally {
-      setSyncingTaskId(null);
+      setAddingIdea(false);
     }
   }
 
-  async function handleDropOnDate(targetDate: string) {
-    if (!draggedTaskId) return;
-    const task = tasks.find((t) => t.id === draggedTaskId);
-    setDraggedTaskId(null);
-    if (!task || task.scheduled_date === targetDate) return;
-    await rescheduleTask(task, targetDate, task.scheduled_time);
-    setSelectedDate(targetDate);
-  }
-
-  const eventsByDate = React.useMemo(() => {
-    const map = new Map<string, GoogleCalendarEvent[]>();
-    for (const ev of gcalEvents) {
-      const dateKey = ev.start.slice(0, 10);
-      if (!dateKey) continue;
-      const list = map.get(dateKey) ?? [];
-      list.push(ev);
-      map.set(dateKey, list);
+  async function handleConvertIdea(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!convertingIdea) return;
+    setConverting(true);
+    try {
+      if (convertKind === "Task") {
+        await createTask({
+          title: convertingIdea.text,
+          scheduled_date: convertDate.trim() || null,
+          priority: "medium",
+        });
+        if (convertDate.trim()) {
+          setSelectedDate(convertDate.trim());
+        }
+      } else {
+        await createGoal({
+          title: convertingIdea.text,
+          priority: "medium",
+          status: "active",
+        });
+      }
+      await markInboxItemConverted(
+        convertingIdea.id,
+        convertKind.toLowerCase()
+      );
+      setConvertingIdea(null);
+    } finally {
+      setConverting(false);
     }
-    return map;
-  }, [gcalEvents]);
-
-  const selectedDateTasks = tasksByDate.get(selectedDate) ?? [];
-  const selectedDateEvents = eventsByDate.get(selectedDate) ?? [];
-  const currentMonthPrefix = anchorDate.slice(0, 7);
+  }
 
   return (
-    <div className="space-y-5">
-      {/* Header & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <FocusHeader title="Focus" subtitle="Clarity over brain fog" />
+
+      <div className="space-y-5 px-4 pt-5 pb-8 md:px-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Planner</h1>
-          <p className="text-sm text-muted-foreground">
-            {getPlannerHeaderLabel(
-              view === "day" ? selectedDate : anchorDate,
-              view
-            )}
-          </p>
+          <h2 className="text-[28px] font-bold tracking-tight">Planner</h2>
+          <p className="text-sm text-muted-foreground">{monthLabel}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Planner view"
-            className="inline-flex rounded-xl border border-border bg-subtle p-1"
-          >
-            {(["month", "week", "day"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={cn(
-                  "min-h-[38px] rounded-lg px-3 text-xs font-medium capitalize transition-colors",
-                  view === v
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Previous"
-              onClick={() => {
-                const next = navigatePlannerDate(
-                  view === "day" ? selectedDate : anchorDate,
-                  view,
-                  "prev"
-                );
-                setAnchorDate(next);
-                if (view === "day") setSelectedDate(next);
-              }}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setAnchorDate(todayStr);
-                setSelectedDate(todayStr);
-              }}
-            >
-              Today
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Next"
-              onClick={() => {
-                const next = navigatePlannerDate(
-                  view === "day" ? selectedDate : anchorDate,
-                  view,
-                  "next"
-                );
-                setAnchorDate(next);
-                if (view === "day") setSelectedDate(next);
-              }}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <IdeaCapturePanel />
-
-      {/* Google Calendar Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-subtle px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-2">
-          <CalendarIcon className="h-4 w-4 text-primary" />
-          {gcalConnected ? (
-            <span className="font-medium text-foreground">
-              Google Calendar connected ({gcalEvents.length} events in range)
-            </span>
-          ) : (
-            <span className="text-muted-foreground">
-              Connect Google Calendar to view busy slots and push timed tasks.
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {gcalConnected ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadCalendarEvents()}
-              disabled={gcalLoading}
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", gcalLoading && "animate-spin")}
-              />
-              Refresh
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleConnectGoogleCalendar()}
-            >
-              Connect Google Calendar
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {gcalError && (
-        <p className="rounded-xl border border-warning/30 bg-surface px-3.5 py-2 text-xs text-warning">
-          {gcalError}
-        </p>
-      )}
-
-      {/* Month / Week Grid */}
-      {view !== "day" && (
-        <Card>
-          <CardContent className="p-3 sm:p-4">
-            <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
-              {WEEKDAY_LABELS.map((label) => (
-                <div key={label} className="py-1">
-                  {label}
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1">
-              {gridDates.map((dateStr) => {
-                const dayTasks = tasksByDate.get(dateStr) ?? [];
-                const dayEvents = eventsByDate.get(dateStr) ?? [];
-                const isToday = dateStr === todayStr;
-                const isSelected = dateStr === selectedDate;
-                const isOutsideMonth =
-                  view === "month" && !dateStr.startsWith(currentMonthPrefix);
-                const dayNum = Number(dateStr.slice(8, 10));
-
-                return (
-                  <div
-                    key={dateStr}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedDate(dateStr)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedDate(dateStr);
-                      }
-                    }}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => void handleDropOnDate(dateStr)}
-                    className={cn(
-                      "min-h-[82px] cursor-pointer rounded-xl border p-1.5 text-left transition-colors sm:min-h-[96px]",
-                      isSelected
-                        ? "border-primary bg-surface/60"
-                        : "border-border bg-card hover:bg-subtle",
-                      isOutsideMonth && "opacity-50"
-                    )}
-                  >
-                    <div className="mb-1 flex items-center justify-between">
-                      <span
-                        className={cn(
-                          "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
-                          isToday
-                            ? "bg-primary text-primary-foreground"
-                            : "text-foreground"
-                        )}
-                      >
-                        {dayNum}
-                      </span>
-                      {dayTasks.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground">
-                          {dayTasks.length}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      {dayTasks.slice(0, 2).map((task) => {
-                        const visualStatus = getTaskVisualStatus(task, todayStr);
-                        return (
-                          <div
-                            key={task.id}
-                            draggable
-                            onDragStart={() => setDraggedTaskId(task.id)}
-                            className={cn(
-                              "truncate rounded px-1.5 py-0.5 text-[10px] font-medium",
-                              STATUS_PILL_STYLES[visualStatus]
-                            )}
-                            title={task.title}
-                          >
-                            {task.title}
-                          </div>
-                        );
-                      })}
-                      {dayTasks.length > 2 && (
-                        <div className="px-1 text-[10px] text-muted-foreground">
-                          +{dayTasks.length - 2} more
-                        </div>
-                      )}
-                      {dayEvents.slice(0, 1).map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="truncate rounded border border-border bg-subtle px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                        >
-                          {ev.summary}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Selected Date Detail */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle>{formatDisplayDate(selectedDate)}</CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {selectedDateTasks.length}{" "}
-              {selectedDateTasks.length === 1 ? "task" : "tasks"} scheduled
-            </p>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingTask(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Add Task
-          </Button>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {selectedDateEvents.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                Google Calendar Events
-              </p>
-              <div className="space-y-1.5">
-                {selectedDateEvents.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex items-center justify-between rounded-xl border border-border bg-subtle px-3 py-2 text-xs"
-                  >
-                    <BidiText text={ev.summary} className="font-medium" />
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <span>
-                        {ev.allDay
-                          ? "All day"
-                          : `${ev.start.slice(11, 16)} – ${ev.end.slice(11, 16)}`}
-                      </span>
-                      {ev.htmlLink && (
-                        <a
-                          href={ev.htmlLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label="Open in Google Calendar"
-                          className="text-primary hover:underline"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          {/* Left Column on Desktop: This Week + Selected Day */}
+          <section className="focus-card p-5 lg:col-span-7">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-[15px] font-semibold">{weekLabel}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous week"
+                  onClick={() =>
+                    setSelectedDate((prev) =>
+                      navigatePlannerDate(prev, "week", "prev")
+                    )
+                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-subtle"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(todayStr)}
+                  className="h-9 rounded-xl border border-border bg-card px-3 text-[13px] font-semibold text-foreground hover:bg-subtle"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next week"
+                  onClick={() =>
+                    setSelectedDate((prev) =>
+                      navigatePlannerDate(prev, "week", "next")
+                    )
+                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-subtle"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
-          )}
 
-          {selectedDateTasks.length === 0 ? (
-            <p className="py-4 text-center text-xs text-muted-foreground">
-              No tasks scheduled for {formatDisplayDate(selectedDate)}.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {selectedDateTasks.map((task) => {
-                const visualStatus = getTaskVisualStatus(task, todayStr);
+            {/* 7-Day Strip */}
+            <div className="grid grid-cols-7 gap-1.5">
+              {weekDates.map((dStr) => {
+                const dt = parseDate(dStr);
+                const dayTasks = tasksByDate.get(dStr) ?? [];
+                const isToday = dStr === todayStr;
+                const isSel = dStr === selectedDate;
+
                 return (
-                  <div key={task.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between px-1">
-                      <Badge
-                        variant={
-                          visualStatus === "completed"
-                            ? "success"
-                            : visualStatus === "overdue"
-                              ? "warning"
-                              : "default"
-                        }
-                        className="text-[10px] capitalize"
-                      >
-                        {visualStatus}
-                      </Badge>
-
-                      {gcalConnected && task.scheduled_time && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={syncingTaskId === task.id}
-                          onClick={() => void handlePushTaskToCalendar(task)}
-                        >
-                          {syncingTaskId === task.id
-                            ? "Syncing..."
-                            : "Push to Google Calendar"}
-                        </Button>
+                  <button
+                    key={dStr}
+                    type="button"
+                    onClick={() => setSelectedDate(dStr)}
+                    className={cn(
+                      "flex flex-col items-center gap-1.5 rounded-2xl border py-2 transition-colors",
+                      isSel
+                        ? "border-primary bg-surface ring-1 ring-primary"
+                        : "border-border bg-subtle hover:bg-card"
+                    )}
+                  >
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {DAY_NAMES[dt.getDay()]}
+                    </span>
+                    <span
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-semibold",
+                        isToday ? "bg-accent text-white" : "text-foreground"
                       )}
-                    </div>
-
-                    <TaskCard
-                      task={task}
-                      category={
-                        task.category_id
-                          ? categoryById.get(task.category_id)
-                          : undefined
-                      }
-                      rescheduleCount={rescheduleCounts.get(task.id) ?? 0}
-                      isOverdue={visualStatus === "overdue"}
-                      onToggleComplete={(t) => void toggleTaskComplete(t)}
-                      onEdit={(t) => {
-                        setEditingTask(t);
-                        setFormOpen(true);
-                      }}
-                      onReschedule={(t) => setReschedulingTask(t)}
-                      onArchive={(id) => void archiveTask(id)}
-                      onDelete={(id) => void deleteTask(id)}
-                    />
-                  </div>
+                    >
+                      {dt.getDate()}
+                    </span>
+                    <span className="flex h-1.5 items-center gap-1">
+                      {dayTasks.slice(0, 3).map((t) => (
+                        <i
+                          key={t.id}
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            t.status === "completed"
+                              ? "bg-[#2E9E6B]"
+                              : "bg-warning"
+                          )}
+                        />
+                      ))}
+                    </span>
+                  </button>
                 );
               })}
             </div>
-          )}
-        </CardContent>
-      </Card>
 
-      <TaskFormDialog
-        open={formOpen}
+            {/* Selected Day Header */}
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-semibold">{selectedDayTitle}</h3>
+                <p className="text-xs text-muted-foreground">
+                  {selectedDayTasks.length === 0
+                    ? "Nothing scheduled"
+                    : `${selectedDayTasks.length} ${
+                        selectedDayTasks.length === 1 ? "task" : "tasks"
+                      } scheduled`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTask(null);
+                  setTaskSheetOpen(true);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold text-white transition-transform active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+                Add Task
+              </button>
+            </div>
+
+            {/* Selected Day Tasks */}
+            <div className="mt-3 space-y-2.5">
+              {selectedDayTasks.length === 0 ? (
+                <p className="py-5 text-center text-sm text-muted-foreground">
+                  Tap &quot;Add Task&quot; to plan this day
+                </p>
+              ) : (
+                selectedDayTasks.map((task) => {
+                  const done = task.status === "completed";
+                  const colorSpec = getCardColorSpec(cardColors[task.id]);
+                  const tint = isDark
+                    ? colorSpec.tintDark
+                    : colorSpec.tintLight;
+                  const border = isDark
+                    ? colorSpec.borderDark
+                    : colorSpec.borderLight;
+
+                  return (
+                    <div
+                      key={task.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setEditingTask(task);
+                        setTaskSheetOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setEditingTask(task);
+                          setTaskSheetOpen(true);
+                        }
+                      }}
+                      style={{ backgroundColor: tint, borderColor: border }}
+                      className="flex cursor-pointer items-center gap-3 rounded-[18px] border p-3 transition-transform active:scale-[0.985]"
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleTaskComplete(task);
+                        }}
+                        aria-label={
+                          done
+                            ? `Mark "${task.title}" pending`
+                            : `Complete "${task.title}"`
+                        }
+                        className={cn(
+                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border-2 transition-colors",
+                          done
+                            ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
+                            : "border-border bg-subtle text-transparent"
+                        )}
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+
+                      <BidiText
+                        text={task.title}
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-[15px] font-medium",
+                          done && "text-muted-foreground line-through"
+                        )}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteTask(task.id);
+                        }}
+                        aria-label={`Delete "${task.title}"`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          {/* Right Column on Desktop: Ideas + No Date Yet */}
+          <div className="space-y-5 lg:col-span-5">
+            {/* Ideas Card */}
+            <section className="focus-card p-5">
+              <h3 className="flex items-center gap-2 text-lg font-semibold">
+                <Lightbulb className="h-5 w-5 text-primary" />
+                <span>Ideas</span>
+              </h3>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                Capture an idea now; turn it into a task or goal when you are
+                ready.
+              </p>
+
+              <form onSubmit={handleAddIdea} className="mt-3.5 space-y-2.5">
+                <textarea
+                  value={ideaText}
+                  onChange={(e) => setIdeaText(e.target.value)}
+                  placeholder="Write an idea..."
+                  dir="auto"
+                  className="min-h-[92px] w-full resize-y rounded-2xl border border-border bg-subtle px-3.5 py-3 text-[15px] text-foreground outline-none focus:border-primary"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    disabled={addingIdea || !ideaText.trim()}
+                    className="rounded-xl bg-accent px-5 text-white"
+                  >
+                    {addingIdea ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4" />
+                    )}
+                    Add
+                  </Button>
+                </div>
+              </form>
+
+              <div className="mt-4 space-y-2.5">
+                {activeIdeas.length === 0 ? (
+                  <p className="py-2 text-center text-sm text-muted-foreground">
+                    No ideas yet
+                  </p>
+                ) : (
+                  activeIdeas.map((idea) => (
+                    <div
+                      key={idea.id}
+                      className="flex items-center gap-2.5 rounded-2xl border border-border bg-subtle p-3"
+                    >
+                      <BidiText
+                        text={idea.text}
+                        className="min-w-0 flex-1 text-[15px] break-words"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConvertingIdea(idea);
+                          setConvertKind("Task");
+                          setConvertDate(selectedDate);
+                        }}
+                        className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-semibold text-primary"
+                      >
+                        <ArrowRightCircle className="h-4 w-4" />
+                        Convert
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteInboxItem(idea.id)}
+                        aria-label="Delete idea"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:text-danger"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            {/* No Date Yet Card */}
+            <section className="focus-card p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-lg font-semibold">
+                  <Calendar className="h-5 w-5 text-primary" />
+                  <span>No date yet</span>
+                </h3>
+                <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {undatedTasks.length}
+                </span>
+              </div>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                Tap &quot;Set date&quot; to give a task a day in one step.
+              </p>
+
+              <div className="mt-3 space-y-2.5">
+                {undatedTasks.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    All tasks have a date
+                  </p>
+                ) : (
+                  undatedTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card p-3"
+                    >
+                      <BidiText
+                        text={task.title}
+                        className="min-w-0 flex-1 truncate text-[15px] font-medium"
+                      />
+                      <label className="relative inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-semibold text-primary">
+                        <Calendar className="h-4 w-4" />
+                        <span>Set date</span>
+                        <input
+                          type="date"
+                          aria-label={`Set date for ${task.title}`}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (!val) return;
+                            void rescheduleTask(task, val, task.scheduled_time);
+                            setSelectedDate(val);
+                          }}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        />
+                      </label>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      {/* Add / Edit Task Sheet */}
+      <FocusTaskSheet
+        open={taskSheetOpen}
         onClose={() => {
-          setFormOpen(false);
+          setTaskSheetOpen(false);
           setEditingTask(null);
         }}
         task={editingTask}
         defaultDate={selectedDate}
       />
 
-      <RescheduleDialog
-        task={reschedulingTask}
-        onClose={() => setReschedulingTask(null)}
-      />
+      {/* Convert Idea Bottom Sheet */}
+      <BottomSheetDialog
+        open={Boolean(convertingIdea)}
+        onClose={() => setConvertingIdea(null)}
+        title="Convert idea"
+        titleId="convert-idea-title"
+        closeLabel="Close convert sheet"
+      >
+        {convertingIdea && (
+          <form onSubmit={handleConvertIdea} className="space-y-4">
+            <div className="rounded-xl border border-border bg-subtle p-3 text-[15px] text-muted-foreground">
+              <BidiText text={convertingIdea.text} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-subtle p-1">
+              {(["Task", "Goal"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setConvertKind(k)}
+                  className={cn(
+                    "min-h-[42px] rounded-xl text-sm font-semibold transition-colors",
+                    convertKind === k
+                      ? "bg-accent text-white"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+
+            {convertKind === "Task" && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="convert-idea-date"
+                  className="block text-[13px] text-muted-foreground"
+                >
+                  Date (optional)
+                </label>
+                <Input
+                  id="convert-idea-date"
+                  type="date"
+                  dir="ltr"
+                  value={convertDate}
+                  onChange={(e) => setConvertDate(e.target.value)}
+                  className="h-12 rounded-2xl"
+                />
+              </div>
+            )}
+
+            <div className="flex gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConvertingIdea(null)}
+                className="h-12 flex-1 rounded-2xl"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={converting}
+                className="h-12 flex-1 rounded-2xl bg-accent text-white"
+              >
+                {converting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save
+              </Button>
+            </div>
+          </form>
+        )}
+      </BottomSheetDialog>
     </div>
   );
 }

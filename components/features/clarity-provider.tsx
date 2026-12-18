@@ -22,6 +22,7 @@ import {
   softDeleteMilestoneRecord,
   toggleMilestoneCompleteRecord,
   updateGoalRecord,
+  updateMilestoneRecord,
 } from "@/lib/db/clarity-goals-store";
 import {
   createInboxItemRecord,
@@ -36,6 +37,11 @@ import {
   toggleArchiveHabitRecord,
   toggleHabitCompletionRecord,
 } from "@/lib/db/clarity-habits-store";
+import {
+  readCardColorsMap,
+  writeCardColorForId,
+  type CardColorKey,
+} from "@/lib/domain/card-colors";
 import { getTodayDateString } from "@/lib/domain/dates";
 import type {
   CategoryCreateInput,
@@ -72,6 +78,8 @@ interface ClarityContextValue {
   inboxItems: InboxItem[];
   habits: Habit[];
   habitCompletions: HabitCompletion[];
+  cardColors: Record<string, CardColorKey>;
+  setCardColor: (id: string, color: CardColorKey) => void;
   todayStr: string;
   dailyCapacity: number;
   refresh: () => Promise<void>;
@@ -90,6 +98,10 @@ interface ClarityContextValue {
   archiveGoal: (goalId: string) => Promise<void>;
   deleteGoal: (goalId: string) => Promise<void>;
   createMilestone: (input: MilestoneCreateInput) => Promise<void>;
+  updateMilestone: (
+    milestoneId: string,
+    updates: { title?: string; completed?: boolean; order?: number }
+  ) => Promise<void>;
   toggleMilestoneComplete: (milestone: Milestone) => Promise<void>;
   reorderMilestone: (
     milestoneId: string,
@@ -120,8 +132,18 @@ const ClarityContext = React.createContext<ClarityContextValue | null>(null);
 export function ClarityProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = React.useState<ClaritySnapshot | null>(null);
   const snapshotRef = React.useRef<ClaritySnapshot | null>(null);
+  const [cardColors, setCardColors] = React.useState<Record<string, CardColorKey>>({});
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setCardColors(readCardColorsMap());
+  }, []);
+
+  const setCardColor = React.useCallback((id: string, color: CardColorKey) => {
+    const next = writeCardColorForId(id, color);
+    setCardColors(next);
+  }, []);
 
   const commitSnapshot = React.useCallback((next: ClaritySnapshot | null) => {
     snapshotRef.current = next;
@@ -246,6 +268,20 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
       const current = snapshotRef.current;
       if (!current) return;
       commitSnapshot(await createMilestoneRecord(input, current));
+    },
+    [commitSnapshot]
+  );
+
+  const updateMilestone = React.useCallback(
+    async (
+      milestoneId: string,
+      updates: { title?: string; completed?: boolean; order?: number }
+    ) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      commitSnapshot(
+        await updateMilestoneRecord(milestoneId, updates, current)
+      );
     },
     [commitSnapshot]
   );
@@ -418,6 +454,8 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     inboxItems: snapshot?.inboxItems ?? [],
     habits: snapshot?.habits ?? [],
     habitCompletions: snapshot?.habitCompletions ?? [],
+    cardColors,
+    setCardColor,
     todayStr,
     dailyCapacity,
     refresh,
@@ -432,6 +470,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     archiveGoal,
     deleteGoal,
     createMilestone,
+    updateMilestone,
     toggleMilestoneComplete,
     reorderMilestone,
     deleteMilestone,

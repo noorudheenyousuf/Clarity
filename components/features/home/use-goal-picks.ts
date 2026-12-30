@@ -40,6 +40,7 @@ export function useGoalPicks() {
     loading,
     error,
     goals,
+    goalOrder,
     milestones,
     tasks,
     todayStr,
@@ -64,7 +65,8 @@ export function useGoalPicks() {
         taskIds: [],
         seenTopicIds: [...(previous?.seenTopicIds ?? [])],
       };
-      for (const { goal, topic, existingTask } of picks) {
+      // Today lists newest first, so create in reverse: the top goal ends on top.
+      for (const { goal, topic, existingTask } of [...picks].reverse()) {
         if (existingTask) {
           await updateTask(existingTask.id, { scheduled_date: todayStr });
           next.taskIds.push(existingTask.id);
@@ -108,12 +110,18 @@ export function useGoalPicks() {
   React.useEffect(() => {
     if (loading || error || readStored(todayStr)) return;
     if (filterTasksByView(tasks, "today", todayStr).length > 0) return;
-    const picks = pickGoalTopics({ goals, milestones, tasks, todayStr });
+    const picks = pickGoalTopics({
+      goals,
+      goalOrder,
+      milestones,
+      tasks,
+      todayStr,
+    });
     if (picks.length === 0) return;
     // Claim the day before writing so a re-render cannot add the picks twice.
     writeStored({ date: todayStr, taskIds: [], seenTopicIds: [] });
     void run(() => addPicks(picks, null));
-  }, [loading, error, goals, milestones, tasks, todayStr, addPicks, run]);
+  }, [loading, error, goals, goalOrder, milestones, tasks, todayStr, addPicks, run]);
 
   const pickedTasks = tasks.filter(
     (t) =>
@@ -125,7 +133,14 @@ export function useGoalPicks() {
 
   let alternatives: GoalPick[] = [];
   if (swappable.length > 0) {
-    const options = { goals, milestones, tasks, todayStr, max: swappable.length };
+    const options = {
+      goals,
+      goalOrder,
+      milestones,
+      tasks,
+      todayStr,
+      max: swappable.length,
+    };
     alternatives = pickGoalTopics({
       ...options,
       excludeTopicIds: stored?.seenTopicIds,
@@ -136,7 +151,7 @@ export function useGoalPicks() {
 
   function swap() {
     void run(async () => {
-      const leaving = swappable.slice(0, alternatives.length);
+      const leaving = swappable.slice(-alternatives.length);
       for (const task of leaving) await deleteTask(task.id);
       const kept = pickedTasks.filter((t) => !leaving.includes(t));
       await addPicks(alternatives, stored);

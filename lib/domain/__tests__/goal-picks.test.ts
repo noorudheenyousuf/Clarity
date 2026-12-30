@@ -43,6 +43,14 @@ describe("pickGoalTopics", () => {
     expect(ids(pickGoalTopics(base))).toEqual(["a2", "b1", "a3"]);
   });
 
+  it("follows the saved goal order", () => {
+    expect(ids(pickGoalTopics({ ...base, goalOrder: ["b", "a"] }))).toEqual([
+      "b1",
+      "a2",
+      "a3",
+    ]);
+  });
+
   it("skips planned topics and reuses a missed task", () => {
     const picks = pickGoalTopics({
       ...base,

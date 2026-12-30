@@ -14,6 +14,7 @@ import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { CompletedSection } from "@/components/features/completed-section";
 import { MonthPickerSheet } from "@/components/ui/month-picker-sheet";
+import { useSwipe } from "@/components/ui/use-swipe";
 import { FocusHeader } from "@/components/features/focus-header";
 import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
@@ -31,7 +32,6 @@ export function PlannerWorkspace() {
   const [calendarOpen, setCalendarOpen] = React.useState(false);
 
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
-  const weekSwipeStartX = React.useRef<number | null>(null);
 
   // Task bottom sheet
   const [taskSheetOpen, setTaskSheetOpen] = React.useState(false);
@@ -77,22 +77,9 @@ export function PlannerWorkspace() {
   }
   useAddAction(() => openTask(null));
 
-  function handleWeekTouchStart(e: React.TouchEvent<HTMLDivElement>) {
-    weekSwipeStartX.current = e.touches[0]?.clientX ?? null;
-  }
-
-  function handleWeekTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
-    if (weekSwipeStartX.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? weekSwipeStartX.current;
-    const delta = endX - weekSwipeStartX.current;
-    weekSwipeStartX.current = null;
-
-    if (delta < -45) {
-      setSelectedDate((prev) => navigatePlannerDate(prev, "week", "next"));
-    } else if (delta > 45) {
-      setSelectedDate((prev) => navigatePlannerDate(prev, "week", "prev"));
-    }
-  }
+  const weekSwipe = useSwipe((direction) =>
+    setSelectedDate((prev) => navigatePlannerDate(prev, "week", direction))
+  );
 
   return (
     <div className="w-full min-w-0">
@@ -150,8 +137,7 @@ export function PlannerWorkspace() {
           </div>
 
           <div
-            onTouchStart={handleWeekTouchStart}
-            onTouchEnd={handleWeekTouchEnd}
+            {...weekSwipe}
             className="grid touch-pan-y grid-cols-7 gap-1.5"
           >
             {weekDates.map((dStr) => {

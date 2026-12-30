@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getMonthGridDates, navigatePlannerDate } from "@/lib/domain/planner";
 import { cn } from "@/lib/utils/cn";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
+import { useSwipe } from "@/components/ui/use-swipe";
 
 interface MonthPickerSheetProps {
   open: boolean;
@@ -39,6 +40,7 @@ export function MonthPickerSheet({
   const month = anchor.slice(0, 7);
   const step = (direction: "prev" | "next") =>
     setAnchor((prev) => navigatePlannerDate(prev, "month", direction));
+  const swipe = useSwipe(step);
   const arrow =
     "flex h-11 w-11 items-center justify-center rounded-2xl bg-subtle";
 
@@ -72,7 +74,7 @@ export function MonthPickerSheet({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center">
+      <div {...swipe} className="grid touch-pan-y grid-cols-7 gap-1 text-center">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
           <span key={i} className="py-1 text-xs font-semibold text-muted-foreground">
             {d}

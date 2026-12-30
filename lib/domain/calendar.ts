@@ -1,6 +1,8 @@
 import ICAL from "ical.js";
 
 export interface CalendarEvent {
+  /** Present only when the event can be changed. */
+  id?: string;
   title: string;
   /** ISO time, or YYYY-MM-DD for an all-day event. */
   start: string;

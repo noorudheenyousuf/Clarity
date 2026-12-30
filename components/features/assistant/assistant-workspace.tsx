@@ -35,7 +35,7 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { useRunActions } from "@/components/features/assistant/use-run-actions";
 import { ChatDrawer } from "@/components/features/assistant/chat-drawer";
 import {
-  describeEvent,
+  eventWhen,
   useCalendarEvents,
 } from "@/components/features/assistant/use-calendar-events";
 import { useChats } from "@/components/features/assistant/use-chats";
@@ -85,6 +85,7 @@ export function AssistantWorkspace() {
   } = useClarity();
   const run = useRunActions();
   const calendar = useCalendarEvents(userEmail);
+  const [notice, setNotice] = React.useState<string | null>(null);
   const [drawer, setDrawer] = React.useState(false);
   const [smart, setSmart] = React.useState(true);
   const [draft, setDraft] = React.useState("");
@@ -98,6 +99,15 @@ export function AssistantWorkspace() {
   const { chats, currentId, messages, update, open: openChat, startNew, remove } =
     useChats<Message>(loading ? null : (userEmail ?? "local"));
   const closeDrawer = React.useCallback(() => setDrawer(false), []);
+
+  // Says how the trip to Google's permission screen went.
+  React.useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("calendar");
+    if (!result) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (result === "connected") setNotice("Google Calendar connected ✓");
+    else setError("Google Calendar was not connected. Please try again.");
+  }, []);
 
   React.useEffect(() => {
     setSmart(localStorage.getItem("clarity_assistant_mode") !== "fast");
@@ -122,7 +132,12 @@ export function AssistantWorkspace() {
       goals.find((g) => g.id === id)?.title;
     return buildContext({
       memories,
-      events: calendar.events.map(describeEvent),
+      events: calendar.events.map((e) => ({
+        id: e.id,
+        title: e.title,
+        when: eventWhen(e),
+      })),
+      canEditEvents: calendar.writable,
       tasks: open
         .filter((t) => !isTopicEntry(t))
         .map((t) => ({
@@ -250,6 +265,7 @@ export function AssistantWorkspace() {
           actions: resolveActions(data.actions, refs, shortDate, {
             today: todayStr,
             message,
+            canEditEvents: calendar.writable,
           }),
           quick: smart && data.model?.includes("lite"),
         },
@@ -277,7 +293,7 @@ export function AssistantWorkspace() {
   async function agree(message: Message) {
     const actions = message.actions ?? [];
     if (
-      actions.some((a) => a.type === "delete_task") &&
+      actions.some((a) => a.type.startsWith("delete_")) &&
       !window.confirm("Delete for good? This cannot be undone.")
     ) {
       return;
@@ -289,6 +305,8 @@ export function AssistantWorkspace() {
     } catch (err) {
       answer(message.id, undefined);
       setError(err instanceof Error ? err.message : "Could not save that.");
+    } finally {
+      if (actions.some((a) => a.type.endsWith("_event"))) calendar.reload();
     }
   }
 
@@ -386,7 +404,7 @@ export function AssistantWorkspace() {
                         dir="auto"
                         className={cn(
                           "flex min-h-[48px] items-center rounded-2xl border px-4 py-2 font-semibold break-words",
-                          a.type === "delete_task"
+                          a.type.startsWith("delete_")
                             ? "border-danger/40 text-danger"
                             : "border-border"
                         )}
@@ -406,7 +424,7 @@ export function AssistantWorkspace() {
                         onClick={() => void agree(m)}
                         className={cn(
                           "min-h-[44px] flex-1 rounded-full font-semibold text-white",
-                          m.actions.some((a) => a.type === "delete_task")
+                          m.actions.some((a) => a.type.startsWith("delete_"))
                             ? "bg-danger"
                             : "bg-accent"
                         )}
@@ -449,6 +467,11 @@ export function AssistantWorkspace() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 bg-background px-4 pt-2 pb-[calc(12px+env(safe-area-inset-bottom,0px))] md:left-auto md:mx-auto md:max-w-xl">
+        {notice && (
+          <p role="status" className="text-center text-sm text-success">
+            {notice}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mb-2 px-1 text-sm text-danger">
             {error}

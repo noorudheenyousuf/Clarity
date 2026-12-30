@@ -1,65 +1,47 @@
 "use client";
 
 import * as React from "react";
-import { createSupabaseBrowserClient } from "@/lib/db/supabase/client";
-import { isCalendarFeedUrl } from "@/lib/domain/calendar";
-import { PlainTextInput } from "@/components/ui/plain-text-input";
 
-/** Connects Google Calendar (read only) through its private iCal address. */
+/** Connects Google Calendar so the assistant can read and change events. */
 export function CalendarLink() {
-  const [connected, setConnected] = React.useState<boolean | null>(null);
-  const [url, setUrl] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
+  const [state, setState] = React.useState<{
+    connected: boolean;
+    writable: boolean;
+    canConnect: boolean;
+    error?: string;
+  } | null>(null);
 
-  React.useEffect(() => {
-    void createSupabaseBrowserClient()
-      ?.from("calendar_feeds")
-      .select("user_id")
-      .maybeSingle()
-      .then(({ data }) => setConnected(Boolean(data)));
+  const load = React.useCallback(() => {
+    fetch("/api/calendar")
+      .then((res) => res.json())
+      .then(setState)
+      .catch(() => setState(null));
   }, []);
-
-  async function save() {
-    const value = url.trim();
-    if (!isCalendarFeedUrl(value)) {
-      setError("Paste the “Secret address in iCal format” (ends in basic.ics).");
-      return;
-    }
-    setError(null);
-    const res = await createSupabaseBrowserClient()
-      ?.from("calendar_feeds")
-      .upsert({ url: value, updated_at: new Date().toISOString() });
-    if (!res || res.error) {
-      setError("Could not save. Please try again.");
-      return;
-    }
-    setUrl("");
-    setConnected(true);
-  }
+  React.useEffect(load, [load]);
 
   async function disconnect() {
     if (!window.confirm("Disconnect the calendar?")) return;
-    const supabase = createSupabaseBrowserClient();
-    const user = (await supabase?.auth.getUser())?.data.user;
-    if (!supabase || !user) return;
-    const res = await supabase
-      .from("calendar_feeds")
-      .delete()
-      .eq("user_id", user.id);
-    if (res.error) setError("Could not disconnect. Please try again.");
-    else setConnected(false);
+    const res = await fetch("/api/calendar", { method: "DELETE" });
+    if (res.ok) load();
+    else window.alert("Could not disconnect. Please try again.");
   }
 
-  if (connected === null) return null;
+  if (!state) return null;
 
   return (
     <>
       <p className="mt-5 mb-2 text-[13px] font-medium text-muted-foreground">
-        Google Calendar (the assistant can read it)
+        Google Calendar
       </p>
-      {connected ? (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-subtle py-1 pr-1 pl-3.5 text-sm">
-          <span className="font-semibold text-success">Connected ✓</span>
+      {(state.connected || state.error) && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-subtle py-1 pr-1 pl-3.5 text-sm">
+          <span className="font-semibold">
+            {state.error
+              ? "Not working"
+              : state.writable
+                ? "Connected ✓"
+                : "Read only"}
+          </span>
           <button
             type="button"
             onClick={() => void disconnect()}
@@ -68,34 +50,24 @@ export function CalendarLink() {
             Disconnect
           </button>
         </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-2 rounded-2xl border border-border py-1 pr-1 pl-3.5">
-            <PlainTextInput
-              aria-label="Calendar secret address"
-              placeholder="Paste the secret iCal address"
-              value={url}
-              onChange={setUrl}
-              onEnter={() => void save()}
-              className="flex-1 py-2 text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => void save()}
-              className="min-h-10 px-3 text-sm font-semibold text-primary"
-            >
-              Save
-            </button>
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            On a computer: Google Calendar → Settings → your calendar →
-            Integrate calendar → Secret address in iCal format. Keep it private.
-          </p>
-        </>
       )}
-      {error && (
+      {!state.writable &&
+        (state.canConnect ? (
+          // A full page load: Google's screen is outside the app.
+          <a
+            href="/api/calendar/connect"
+            className="flex min-h-12 items-center justify-center rounded-2xl bg-accent text-sm font-semibold text-white"
+          >
+            Connect Google Calendar
+          </a>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Not set up on the server yet.
+          </p>
+        ))}
+      {state.error && (
         <p role="alert" className="mt-1 text-sm text-danger">
-          {error}
+          {state.error}
         </p>
       )}
     </>

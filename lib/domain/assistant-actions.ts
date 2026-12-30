@@ -13,6 +13,9 @@ export const ACTION_TYPES = [
   "idea_to_task",
   "remember",
   "forget",
+  "add_event",
+  "update_event",
+  "delete_event",
 ] as const;
 
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -27,6 +30,9 @@ export interface RawAction {
   /** YYYY-MM-DD, or "none" to clear the date. */
   date?: string;
   topics?: string[];
+  /** Calendar events: HH:MM and length. */
+  time?: string;
+  minutes?: number;
 }
 
 export interface Action {
@@ -40,6 +46,8 @@ export interface Action {
   /** swap_task: what comes into today. */
   withId?: string;
   withKind?: "task" | "topic";
+  time?: string;
+  minutes?: number;
   /** The line shown to the user before they agree. */
   label: string;
 }
@@ -57,8 +65,9 @@ export interface AssistantData {
   ideas: Item[];
   memories: string[];
   done: string[];
-  /** Upcoming calendar events, already written out. */
-  events?: string[];
+  /** Upcoming calendar events; with an id they can be changed. */
+  events?: { id?: string; title: string; when: string }[];
+  canEditEvents?: boolean;
 }
 
 export const MAX_MEMORIES = 15;
@@ -79,8 +88,14 @@ export function buildContext(data: AssistantData) {
     ...data.memories.map(
       (text, i) => `${ref("p", i, { id: text, title: text })}: ${text}`
     ),
-    "CALENDAR, NEXT 60 DAYS (read only):",
-    ...(data.events ?? []).slice(0, 60).map((e) => `- ${e}`),
+    `CALENDAR, NEXT 60 DAYS (${data.canEditEvents ? "can be changed" : "read only"}):`,
+    ...(data.events ?? []).slice(0, 60).map((e, i) => {
+      const key =
+        data.canEditEvents && e.id
+          ? `${ref("e", i, { id: e.id, title: e.title })}:`
+          : "-";
+      return `${key} ${e.when} · ${e.title}`;
+    }),
     "PENDING TASKS:",
     ...data.tasks
       .slice(0, 60)
@@ -121,6 +136,8 @@ const NEEDS: Partial<Record<ActionType, string>> = {
   move_goal_top: "g",
   idea_to_task: "i",
   forget: "p",
+  update_event: "e",
+  delete_event: "e",
 };
 
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -154,22 +171,35 @@ export function resolveActions(
   raw: RawAction[],
   refs: ReadonlyMap<string, Item>,
   formatDate: (date: string) => string,
-  { today, message }: { today: string; message: string }
+  {
+    today,
+    message,
+    canEditEvents = false,
+  }: { today: string; message: string; canEditEvents?: boolean }
 ): Action[] {
   return raw.slice(0, 8).flatMap((a): Action[] => {
     const prefix = NEEDS[a.type];
     const item =
       prefix && a.ref?.startsWith(prefix) ? refs.get(a.ref) : undefined;
     if (prefix && !item) return [];
-    if (a.type === "delete_task" && !DELETE_WORDS.test(message)) return [];
+    if (a.type.startsWith("delete_") && !DELETE_WORDS.test(message)) return [];
+    if (a.type.endsWith("_event") && !canEditEvents) return [];
 
     let title = a.title?.trim().slice(0, 200) || undefined;
-    if (a.type === "update_task" && !RENAME_WORDS.test(message)) {
+    if (a.type.startsWith("update_") && !RENAME_WORDS.test(message)) {
       title = undefined;
     }
     const date =
       a.date === "none" ? null : a.date && isDate(a.date) ? a.date : undefined;
     const when = date ? ` · ${formatDate(date)}` : "";
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time ?? "")
+      ? a.time
+      : undefined;
+    const minutes =
+      a.minutes && a.minutes >= 5 && a.minutes <= 1440
+        ? Math.round(a.minutes)
+        : undefined;
+    const clock = `${time ? ` ${time}` : ""}${minutes ? ` (${minutes} min)` : ""}`;
     const action = (label: string, rest: Partial<Action> = {}): Action[] => [
       { type: a.type, id: item?.id, label, ...rest },
     ];
@@ -235,6 +265,31 @@ export function resolveActions(
       }
       case "forget":
         return action(`Forget: ${item!.title}`);
+      case "add_event":
+        return title && date
+          ? action(`Calendar: ${title}${when}${clock || " (all day)"}`, {
+              title,
+              date,
+              time,
+              minutes,
+            })
+          : [];
+      case "update_event": {
+        const renamed = title && title !== item!.title ? title : undefined;
+        if (!renamed && !date && !time && !minutes) return [];
+        const changes = [
+          renamed ? `rename to "${renamed}"` : "",
+          `${date ? formatDate(date) : ""}${clock}`.trim(),
+        ].filter(Boolean);
+        return action(`Calendar: ${item!.title} → ${changes.join(", ")}`, {
+          title: renamed,
+          date: date ?? undefined,
+          time,
+          minutes,
+        });
+      }
+      case "delete_event":
+        return action(`Delete from calendar: ${item!.title}`);
       default:
         return [];
     }

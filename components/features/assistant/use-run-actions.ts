@@ -1,5 +1,6 @@
 "use client";
 
+import { changeEvent } from "@/components/features/assistant/use-calendar-events";
 import type { Action } from "@/lib/domain/assistant-actions";
 import { addDaysToDateString } from "@/lib/domain/dates";
 import { applyGoalOrder } from "@/lib/domain/goal-order";
@@ -97,6 +98,10 @@ export function useRunActions() {
         return clarity.addMemory(a.title!);
       case "forget":
         return clarity.removeMemory(a.id!);
+      case "add_event":
+      case "update_event":
+      case "delete_event":
+        return changeEvent(a);
     }
   }
 

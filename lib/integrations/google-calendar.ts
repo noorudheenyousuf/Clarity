@@ -1,128 +1,90 @@
-export interface GoogleCalendarEvent {
-  id: string;
-  summary: string;
-  start: string;
-  end: string;
-  allDay: boolean;
-  htmlLink?: string;
-}
+import type { CalendarEvent } from "@/lib/domain/calendar";
+import { eventTimes, type EventWhen, type TimesInput } from "@/lib/domain/calendar-times";
 
-export interface PushTaskToCalendarInput {
-  title: string;
-  description?: string | null;
-  scheduled_date: string;
-  scheduled_time: string;
-  duration_minutes?: number | null;
-  timezone?: string;
-  google_event_id?: string | null;
-}
+const EVENTS =
+  "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
-interface GoogleApiEventItem {
+interface GoogleEvent {
   id?: string;
   summary?: string;
-  htmlLink?: string;
-  start?: { dateTime?: string; date?: string };
-  end?: { dateTime?: string; date?: string };
+  status?: string;
+  start?: EventWhen;
+  end?: EventWhen;
 }
 
-/**
- * Fetches Google Calendar events for the given ISO time range.
- */
-export async function fetchGoogleCalendarEvents(
-  accessToken: string,
-  timeMin: string,
-  timeMax: string
-): Promise<GoogleCalendarEvent[]> {
-  const url = new URL(
-    "https://www.googleapis.com/calendar/v3/calendars/primary/events"
-  );
-  url.searchParams.set("timeMin", timeMin);
-  url.searchParams.set("timeMax", timeMax);
-  url.searchParams.set("singleEvents", "true");
-  url.searchParams.set("orderBy", "startTime");
-
-  const res = await fetch(url.toString(), {
+async function api<T>(
+  token: string,
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const res = await fetch(`${EVENTS}${path}`, {
+    ...init,
     headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error(`Google Calendar API error (${res.status})`);
-  }
-
-  const data = (await res.json()) as { items?: GoogleApiEventItem[] };
-  return (data.items ?? []).map((item) => {
-    const allDay = Boolean(item.start?.date && !item.start?.dateTime);
-    return {
-      id: item.id ?? "",
-      summary: item.summary ?? "(No title)",
-      start: item.start?.dateTime ?? item.start?.date ?? "",
-      end: item.end?.dateTime ?? item.end?.date ?? "",
-      allDay,
-      htmlLink: item.htmlLink,
-    };
-  });
-}
-
-/**
- * Creates or updates a Google Calendar event from a scheduled Clarity task.
- */
-export async function pushTaskToGoogleCalendar(
-  accessToken: string,
-  input: PushTaskToCalendarInput
-): Promise<string> {
-  const timeZone = input.timezone || "UTC";
-  const hhmm = input.scheduled_time.slice(0, 5);
-  const duration = input.duration_minutes ?? 30;
-
-  const [y, m, d] = input.scheduled_date.split("-").map(Number);
-  const [hh, mm] = hhmm.split(":").map(Number);
-
-  const startLocal = new Date(
-    Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1, hh ?? 9, mm ?? 0, 0)
-  );
-  const endLocal = new Date(startLocal.getTime() + duration * 60_000);
-
-  const formatLocalIso = (dt: Date) => dt.toISOString().slice(0, 19);
-
-  const body = {
-    summary: input.title,
-    description: input.description ?? undefined,
-    start: {
-      dateTime: formatLocalIso(startLocal),
-      timeZone,
-    },
-    end: {
-      dateTime: formatLocalIso(endLocal),
-      timeZone,
-    },
-  };
-
-  const isUpdate = Boolean(input.google_event_id);
-  const endpoint = isUpdate
-    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(
-        input.google_event_id!
-      )}`
-    : "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-
-  const res = await fetch(endpoint, {
-    method: isUpdate ? "PATCH" : "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
+  if (!res.ok) throw new Error(`Google Calendar error (${res.status})`);
+  return (res.status === 204 ? null : await res.json()) as T;
+}
 
-  if (!res.ok) {
-    throw new Error(`Failed to sync task to Google Calendar (${res.status})`);
-  }
+/** Events between two times; repeating events come as single occurrences. */
+export async function listEvents(
+  token: string,
+  from: Date,
+  to: Date
+): Promise<CalendarEvent[]> {
+  const query = new URLSearchParams({
+    timeMin: from.toISOString(),
+    timeMax: to.toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: "60",
+  });
+  const data = await api<{ items?: GoogleEvent[] }>(token, `?${query}`);
+  return (data.items ?? []).map((e) => ({
+    id: e.id,
+    title: (e.summary || "(no title)").slice(0, 200),
+    start: e.start?.dateTime ?? e.start?.date ?? "",
+    allDay: !e.start?.dateTime,
+  }));
+}
 
-  const created = (await res.json()) as { id?: string };
-  if (!created.id) {
-    throw new Error("Google Calendar did not return an event ID.");
-  }
-  return created.id;
+export async function createEvent(
+  token: string,
+  title: string,
+  times: TimesInput
+) {
+  const when = eventTimes(times);
+  if (!when) throw new Error("A new event needs a date.");
+  await api(token, "", {
+    method: "POST",
+    body: JSON.stringify({ summary: title, ...when }),
+  });
+}
+
+export async function updateEvent(
+  token: string,
+  id: string,
+  title: string | undefined,
+  times: TimesInput
+) {
+  const path = `/${encodeURIComponent(id)}`;
+  const current = await api<Required<Pick<GoogleEvent, "start" | "end">>>(
+    token,
+    `${path}?timeZone=${encodeURIComponent(times.timeZone)}`
+  );
+  await api(token, path, {
+    method: "PATCH",
+    body: JSON.stringify({
+      ...(title ? { summary: title } : {}),
+      ...eventTimes(times, current),
+    }),
+  });
+}
+
+export async function deleteEvent(token: string, id: string) {
+  await api(token, `/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

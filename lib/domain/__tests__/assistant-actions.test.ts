@@ -83,4 +83,25 @@ describe("assistant actions", () => {
       "topic",
     ]);
   });
+
+  it("changes the calendar only when it can, and deletes only when asked", () => {
+    const { refs, text } = buildContext({
+      ...data,
+      events: [{ id: "ev-1", title: "Class", when: "2027-01-04 Mon" }],
+      canEditEvents: true,
+    });
+    expect(text).toContain("e1: 2027-01-04 Mon · Class");
+    const raw = [
+      { type: "add_event" as const, title: "Dars", date: "2027-01-05", time: "08:00" },
+      { type: "update_event" as const, ref: "e1", time: "09:30" },
+      { type: "delete_event" as const, ref: "e1" },
+    ];
+    const run = (canEditEvents: boolean, message: string) =>
+      resolveActions(raw, refs, (d) => d, { ...said, message, canEditEvents }).map(
+        (a) => a.type
+      );
+    expect(run(true, "move it")).toEqual(["add_event", "update_event"]);
+    expect(run(true, "delete it")).toContain("delete_event");
+    expect(run(false, "delete it")).toEqual([]);
+  });
 });

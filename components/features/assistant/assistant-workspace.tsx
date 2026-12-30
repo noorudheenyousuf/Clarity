@@ -3,7 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { ArrowUp, Mic, Square, Trash2, Volume2, X } from "lucide-react";
+import {
+  ArrowUp,
+  Menu,
+  Mic,
+  Sparkle,
+  Square,
+  Volume2,
+  X,
+  Zap,
+} from "lucide-react";
 import {
   ASSISTANT_NAME,
   type AssistantReply,
@@ -18,6 +27,8 @@ import { applyGoalOrder } from "@/lib/domain/goal-order";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { useRunActions } from "@/components/features/assistant/use-run-actions";
+import { ChatDrawer } from "@/components/features/assistant/chat-drawer";
+import { useChats } from "@/components/features/assistant/use-chats";
 import { useRecorder } from "@/components/features/assistant/use-recorder";
 import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
@@ -31,6 +42,8 @@ interface Message {
   actions?: Action[];
   /** Set once the proposed changes were agreed to or turned down. */
   answered?: "done" | "dismissed";
+  /** The smart model was asked but only the fast one answered. */
+  quick?: boolean;
 }
 
 const SUGGESTIONS = ["ഇന്ന് എന്ത് ചെയ്യണം?", "ഈ ആഴ്ച എങ്ങനെ?"];
@@ -53,7 +66,8 @@ export function AssistantWorkspace() {
     memories,
   } = useClarity();
   const run = useRunActions();
-  const [messages, setMessages] = React.useState<Message[]>([]);
+  const [drawer, setDrawer] = React.useState(false);
+  const [smart, setSmart] = React.useState(true);
   const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [writing, setWriting] = React.useState(false);
@@ -61,34 +75,22 @@ export function AssistantWorkspace() {
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
 
-  // The conversation stays on this device only.
-  const storageKey = loading
-    ? null
-    : `clarity_assistant_v1:${userEmail ?? "local"}`;
-  const loadedKey = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (!storageKey) return;
-    try {
-      setMessages(JSON.parse(localStorage.getItem(storageKey) ?? "[]"));
-    } catch {
-      setMessages([]);
-    }
-    loadedKey.current = storageKey;
-  }, [storageKey]);
+  // Conversations stay on this device only.
+  const { chats, currentId, messages, update, open: openChat, startNew, remove } =
+    useChats<Message>(loading ? null : (userEmail ?? "local"));
+  const closeDrawer = React.useCallback(() => setDrawer(false), []);
 
-  function update(change: (prev: Message[]) => Message[]) {
-    setMessages((prev) => {
-      const next = change(prev).slice(-40);
-      if (loadedKey.current) {
-        localStorage.setItem(loadedKey.current, JSON.stringify(next));
-      }
-      return next;
-    });
-  }
+  React.useEffect(() => {
+    setSmart(localStorage.getItem("clarity_assistant_mode") !== "fast");
+  }, []);
+  const changeMode = () => {
+    localStorage.setItem("clarity_assistant_mode", smart ? "fast" : "smart");
+    setSmart(!smart);
+  };
 
   React.useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, busy]);
+  }, [currentId, messages.length, busy]);
 
   const open = openItems(tasks, milestones, applyGoalOrder(goals, goalOrder));
   const today = open.filter(
@@ -187,17 +189,20 @@ export function AssistantWorkspace() {
         ).slice(0, 4000),
       }));
     const id = crypto.randomUUID();
-    update((prev) => [...prev, { id, role: "user", text: message }]);
+    // The answer belongs to this chat even if another one is opened meanwhile.
+    const chatId = currentId;
+    update(chatId, (prev) => [...prev, { id, role: "user", text: message }]);
     setDraft("");
     try {
       const { text, refs } = context();
-      const data = await ask<AssistantReply>({
+      const data = await ask<AssistantReply & { model?: string }>({
         message,
+        deep: smart,
         name,
         context: text,
         history,
       });
-      update((prev) => [
+      update(chatId, (prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
@@ -207,11 +212,12 @@ export function AssistantWorkspace() {
             today: todayStr,
             message,
           }),
+          quick: smart && data.model?.includes("lite"),
         },
       ]);
     } catch (err) {
       // Take the unanswered message back so it can be sent again.
-      update((prev) => prev.filter((m) => m.id !== id));
+      update(chatId, (prev) => prev.filter((m) => m.id !== id));
       setDraft(message);
       setError(err instanceof Error ? err.message : "Please retry.");
     } finally {
@@ -225,7 +231,9 @@ export function AssistantWorkspace() {
   );
 
   const answer = (id: string, answered: Message["answered"]) =>
-    update((prev) => prev.map((m) => (m.id === id ? { ...m, answered } : m)));
+    update(currentId, (prev) =>
+      prev.map((m) => (m.id === id ? { ...m, answered } : m))
+    );
 
   async function agree(message: Message) {
     const actions = message.actions ?? [];
@@ -261,7 +269,16 @@ export function AssistantWorkspace() {
   return (
     <div className="w-full min-w-0">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-background px-5 pt-[calc(1.1rem+env(safe-area-inset-top))] pb-3 md:px-0">
-        <div className="min-w-0">
+        <button
+          type="button"
+          aria-label="Chats"
+          aria-haspopup="dialog"
+          onClick={() => setDrawer(true)}
+          className={round}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             {format(new Date(`${todayStr}T00:00:00`), "EEEE, d MMMM")}
           </p>
@@ -269,23 +286,9 @@ export function AssistantWorkspace() {
             {ASSISTANT_NAME}
           </h1>
         </div>
-        <div className="flex gap-2">
-          {messages.length > 0 && (
-            <button
-              type="button"
-              aria-label="Clear chat"
-              onClick={() => {
-                if (window.confirm("Clear this chat?")) update(() => []);
-              }}
-              className={cn(round, "text-muted-foreground")}
-            >
-              <Trash2 className="h-[18px] w-[18px]" />
-            </button>
-          )}
-          <Link href="/" aria-label="Close assistant" className={round}>
-            <X className="h-5 w-5" />
-          </Link>
-        </div>
+        <Link href="/" aria-label="Close assistant" className={round}>
+          <X className="h-5 w-5" />
+        </Link>
       </header>
 
       <div className="flex flex-col gap-3 px-5 pt-2 pb-48 md:px-0">
@@ -374,6 +377,11 @@ export function AssistantWorkspace() {
                   )}
                 </>
               )}
+              {m.quick && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Answered by the fast model.
+                </p>
+              )}
               <button
                 type="button"
                 aria-label="Read aloud"
@@ -400,6 +408,20 @@ export function AssistantWorkspace() {
           </p>
         )}
         <div className="mb-2 flex gap-2 overflow-x-auto">
+          <button
+            type="button"
+            aria-pressed={smart}
+            aria-label={smart ? "Smart model" : "Fast model"}
+            onClick={changeMode}
+            className="focus-card flex shrink-0 items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+          >
+            {smart ? (
+              <Sparkle className="h-3.5 w-3.5 text-primary" />
+            ) : (
+              <Zap className="h-3.5 w-3.5 text-primary" />
+            )}
+            {smart ? "Smart" : "Fast"}
+          </button>
           {SUGGESTIONS.map((s) => (
             <button
               key={s}
@@ -454,6 +476,25 @@ export function AssistantWorkspace() {
           </button>
         </div>
       </div>
+
+      {drawer && (
+        <ChatDrawer
+          chats={chats}
+          currentId={currentId}
+          onClose={closeDrawer}
+          onNew={() => {
+            startNew();
+            setError(null);
+            setDrawer(false);
+          }}
+          onOpen={(id) => {
+            openChat(id);
+            setError(null);
+            setDrawer(false);
+          }}
+          onDelete={remove}
+        />
+      )}
 
       <FocusTaskSheet
         open={selectedTask !== null}

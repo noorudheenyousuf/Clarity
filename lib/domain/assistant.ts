@@ -20,6 +20,8 @@ export const assistantRequestSchema = z
       )
       .max(20),
     message: z.string().max(4000).optional(),
+    /** Use the stronger, slower model. */
+    deep: z.boolean().optional(),
     /** Base64 WAV to be written out as text (about 60 seconds at most). */
     audio: z.string().max(3_500_000).optional(),
   })
@@ -62,7 +64,8 @@ export function systemPrompt({
 }: Pick<AssistantRequest, "today" | "name" | "context">): string {
   return [
     "You are the assistant inside Clarity, a personal planner app.",
-    "Reply in the language of the user's latest message (Malayalam if unsure). Be warm, short and practical. Plain text only, no markdown.",
+    "Reply in the language of the user's latest message (Malayalam if unsure). Plain text only, no markdown.",
+    "You are the user's personal assistant and thinking partner. For a quick command or question be brief. When they want to discuss something (an idea, a plan, a problem), talk it through: give your honest view with reasons, mention risks, and ask one useful question to take it further.",
     `Today is ${today}.${name ? ` The user's name is ${name}.` : ""}`,
     "You can change the app by listing `actions`. Each is only a proposal: the user sees buttons and nothing happens until they agree, so ask them to confirm and never say it is done.",
     "add_task(title, date?) · update_task(ref t, title?, date? YYYY-MM-DD or none) · complete_task(ref t) · delete_task(ref t) · swap_task(ref t, with t or m) · add_goal(title, topics?) · add_topic(ref g, title) · complete_topic(ref m) · move_goal_top(ref g) · add_idea(title) · idea_to_task(ref i, date?) · remember(title) · forget(ref p).",

@@ -8,14 +8,19 @@ import {
   TRANSCRIBE_PROMPT,
 } from "@/lib/domain/assistant";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 // Tried in turn while the one before is missing, slow or overloaded. The Lite
-// model comes first: it answers within the time limit on the free tier.
-const MODELS = [
+// models answer quickly; the stronger one is for discussions.
+const FAST = [
   process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
   "gemini-3.5-flash-lite",
   "gemini-flash-latest",
+];
+const DEEP = [
+  process.env.GEMINI_DEEP_MODEL || "gemini-3.8-flash",
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
 ];
 
 const fail = (error: string, status: number) =>
@@ -50,6 +55,7 @@ async function answer(request: Request) {
     return fail(parsed.error.issues[0]?.message ?? "Invalid message.", 400);
   }
   const { history, message, audio } = parsed.data;
+  const deep = Boolean(parsed.data.deep && !audio);
 
   // A recording is only written out; the text is sent as a message afterwards.
   const body = JSON.stringify(
@@ -83,8 +89,8 @@ async function answer(request: Request) {
   let detail = "no response";
   const failures: string[] = [];
   // Answer before the platform's own time limit cuts the request off.
-  const deadline = Date.now() + 50_000;
-  for (const model of MODELS) {
+  const deadline = Date.now() + (deep ? 100_000 : 50_000);
+  for (const [index, model] of (deep ? DEEP : FAST).entries()) {
     const left = deadline - Date.now();
     if (left < 5_000) break;
     const res = await fetch(
@@ -93,7 +99,9 @@ async function answer(request: Request) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body,
-        signal: AbortSignal.timeout(Math.min(left, 20_000)),
+        signal: AbortSignal.timeout(
+          Math.min(left, deep && index === 0 ? 60_000 : 20_000)
+        ),
       }
     ).catch((err: Error) => {
       status = 0;
@@ -112,7 +120,7 @@ async function answer(request: Request) {
       if (audio) return NextResponse.json({ text: text.trim() });
       const reply = parseReply(text);
       if (!reply.reply) return fail("No answer came back. Please try again.", 502);
-      return NextResponse.json(reply);
+      return NextResponse.json({ ...reply, model });
     }
     status = res.status;
     detail = String(

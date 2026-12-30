@@ -34,6 +34,10 @@ import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { useRunActions } from "@/components/features/assistant/use-run-actions";
 import { ChatDrawer } from "@/components/features/assistant/chat-drawer";
+import {
+  describeEvent,
+  useCalendarEvents,
+} from "@/components/features/assistant/use-calendar-events";
 import { useChats } from "@/components/features/assistant/use-chats";
 import { useDailyBrief } from "@/components/features/assistant/use-daily-brief";
 import { useRecorder } from "@/components/features/assistant/use-recorder";
@@ -80,6 +84,7 @@ export function AssistantWorkspace() {
     memories,
   } = useClarity();
   const run = useRunActions();
+  const calendar = useCalendarEvents(userEmail);
   const [drawer, setDrawer] = React.useState(false);
   const [smart, setSmart] = React.useState(true);
   const [draft, setDraft] = React.useState("");
@@ -117,6 +122,7 @@ export function AssistantWorkspace() {
       goals.find((g) => g.id === id)?.title;
     return buildContext({
       memories,
+      events: calendar.events.map(describeEvent),
       tasks: open
         .filter((t) => !isTopicEntry(t))
         .map((t) => ({
@@ -187,7 +193,8 @@ export function AssistantWorkspace() {
   }
 
   const { brief, loading: briefing } = useDailyBrief(
-    loading ? null : (userEmail ?? "local"),
+    // Wait for the calendar so that the brief can mention it.
+    loading || !calendar.ready ? null : (userEmail ?? "local"),
     todayStr,
     async (message) => {
       const data = await ask<AssistantReply>({
@@ -349,8 +356,8 @@ export function AssistantWorkspace() {
             </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Your tasks, goals, ideas, remembered notes and messages are sent to
-            Google Gemini. On the
+            Your tasks, goals, ideas, calendar events, remembered notes and
+            messages are sent to Google Gemini. On the
             free tier Google may use and review them, so leave out private
             details.
           </p>

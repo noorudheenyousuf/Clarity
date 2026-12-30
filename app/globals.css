@@ -96,6 +96,13 @@ body {
   outline-offset: 2px;
 }
 
+/* Text fields show only the caret, no box around them. */
+input:focus-visible,
+textarea:focus-visible,
+[contenteditable]:focus-visible {
+  outline: none;
+}
+
 .focus-card {
   background-color: var(--bg-card);
   border-radius: 22px;

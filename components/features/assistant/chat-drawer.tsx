@@ -95,8 +95,8 @@ export function ChatDrawer({
           ))}
         </ul>
         <p className="px-2 pt-2 text-xs text-muted-foreground">
-          {chats.length === 0 ? "No chats yet. " : ""}Saved on this phone; only
-          the latest {MAX_CHATS} are kept.
+          {chats.length === 0 ? "No chats yet. " : ""}Only the latest {MAX_CHATS}
+          are kept.
         </p>
       </div>
     </div>

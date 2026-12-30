@@ -6,6 +6,7 @@ import { LogOut, Plus, User, X } from "lucide-react";
 import { useClarity } from "@/components/features/clarity-provider";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
+import { CalendarLink } from "@/components/features/calendar-link";
 import { PlainTextInput } from "@/components/ui/plain-text-input";
 import { MAX_MEMORY_LENGTH } from "@/lib/domain/assistant-actions";
 import { cn } from "@/lib/utils/cn";
@@ -133,6 +134,8 @@ export function ProfileSheet({
           Could not save. Please try again.
         </p>
       )}
+
+      {userEmail && <CalendarLink />}
 
       {userEmail ? (
         <form action="/auth/signout" method="post" className="mt-5">

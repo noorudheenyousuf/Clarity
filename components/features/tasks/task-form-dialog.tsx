@@ -166,7 +166,7 @@ export function TaskFormDialog({
               maxLength={200}
               value={title}
               onChange={setTitle}
-              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary"
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm"
             />
           </div>
 
@@ -182,7 +182,7 @@ export function TaskFormDialog({
               maxLength={2000}
               value={description}
               onChange={setDescription}
-              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary min-h-[72px]"
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm min-h-[72px]"
             />
           </div>
 
@@ -324,7 +324,7 @@ export function TaskFormDialog({
               maxLength={5000}
               value={notes}
               onChange={setNotes}
-              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary min-h-[72px]"
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm min-h-[72px]"
             />
           </div>
 

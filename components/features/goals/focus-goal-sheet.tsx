@@ -237,7 +237,7 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
             onChange={setTitle}
             placeholder="e.g. Memorise Juz Amma"
             maxLength={120}
-            className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold focus:border-primary"
+            className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold"
           />
         </div>
 
@@ -247,7 +247,7 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
             Topics
           </span>
 
-          <div className="flex items-center gap-2 border-b-2 border-border pb-1 focus-within:border-primary">
+          <div className="flex items-center gap-2 border-b-2 border-border pb-1">
             <PlainTextInput
               id="focus-milestone-input"
               aria-label="New topic"

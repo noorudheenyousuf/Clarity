@@ -141,7 +141,7 @@ export function FocusTaskSheet({
             maxLength={200}
             value={title}
             onChange={setTitle}
-            className="rounded-2xl border border-border bg-card px-3.5 py-3 text-base font-medium focus:border-primary"
+            className="rounded-2xl border border-border bg-card px-3.5 py-3 text-base font-medium"
           />
         </div>
 

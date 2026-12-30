@@ -57,6 +57,8 @@ export interface AssistantData {
   ideas: Item[];
   memories: string[];
   done: string[];
+  /** Upcoming calendar events, already written out. */
+  events?: string[];
 }
 
 export const MAX_MEMORIES = 15;
@@ -77,6 +79,8 @@ export function buildContext(data: AssistantData) {
     ...data.memories.map(
       (text, i) => `${ref("p", i, { id: text, title: text })}: ${text}`
     ),
+    "CALENDAR, NEXT 60 DAYS (read only):",
+    ...(data.events ?? []).slice(0, 60).map((e) => `- ${e}`),
     "PENDING TASKS:",
     ...data.tasks
       .slice(0, 60)

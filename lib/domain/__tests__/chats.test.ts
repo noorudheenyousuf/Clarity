@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeChat, MAX_CHATS, type Chat } from "../chats";
+import { changeChat, mergeChats, MAX_CHATS, type Chat } from "../chats";
 
 type M = { role: string; text: string };
 const say = (text: string) => (m: M[]) => [...m, { role: "user", text }];
@@ -19,5 +19,21 @@ describe("chats", () => {
   it("removes a chat that has no messages left", () => {
     const chats = changeChat<M>([], "a", say("hi"), at(1));
     expect(changeChat(chats, "a", () => [], at(2))).toEqual([]);
+  });
+
+  it("merges saved chats with this device's", () => {
+    const chat = (id: string, n: number, synced?: boolean): Chat<M> => ({
+      id,
+      title: id,
+      updatedAt: at(n),
+      messages: [],
+      synced,
+    });
+    const { chats, upload } = mergeChats(
+      [chat("new-here", 3), chat("deleted-elsewhere", 4, true), chat("a", 9)],
+      [chat("a", 5), chat("from-phone", 6)]
+    );
+    expect(chats.map((c) => c.id)).toEqual(["a", "from-phone", "new-here"]);
+    expect(upload.map((c) => c.id)).toEqual(["new-here", "a"]);
   });
 });

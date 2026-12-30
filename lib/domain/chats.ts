@@ -7,6 +7,8 @@ export interface Chat<M> {
   title: string;
   updatedAt: string;
   messages: M[];
+  /** Set once the chat has been saved to the database. */
+  synced?: boolean;
 }
 
 type Message = { role: string; text: string };
@@ -31,6 +33,7 @@ export function changeChat<M extends Message>(
 
   const added = messages.at(-1) !== before.at(-1) || !chat;
   const next = {
+    ...chat,
     id,
     title: chatTitle(messages),
     updatedAt: chat && !added ? chat.updatedAt : now,
@@ -39,4 +42,27 @@ export function changeChat<M extends Message>(
   return [next, ...chats.filter((c) => c.id !== id)]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, MAX_CHATS);
+}
+
+/**
+ * Combines this device's chats with the saved ones. The database wins, except
+ * for chats never uploaded or changed here since; a chat that was saved before
+ * and is gone from the database was deleted on another device.
+ */
+export function mergeChats<M>(local: Chat<M>[], remote: Chat<M>[]) {
+  const byId = new Map(remote.map((c) => [c.id, { ...c, synced: true }]));
+  const upload: Chat<M>[] = [];
+  for (const chat of local) {
+    const saved = byId.get(chat.id);
+    const newer =
+      saved && Date.parse(chat.updatedAt) > Date.parse(saved.updatedAt);
+    if (newer || (!saved && !chat.synced)) {
+      byId.set(chat.id, { ...chat, synced: Boolean(saved) });
+      upload.push(chat);
+    }
+  }
+  const chats = [...byId.values()]
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, MAX_CHATS);
+  return { chats, upload: upload.filter((u) => chats.some((c) => c.id === u.id)) };
 }

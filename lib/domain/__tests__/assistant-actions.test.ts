@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { buildContext, resolveActions } from "../assistant-actions";
+
+const data = {
+  tasks: [{ id: "task-1", title: "dictionary", date: "2026-12-30" }],
+  goals: [
+    { id: "goal-1", title: "Fiqh", topics: [{ id: "top-1", title: "salah" }] },
+  ],
+  ideas: [{ id: "idea-1", title: "app" }],
+  memories: ["likes mornings"],
+  done: [],
+};
+
+describe("assistant actions", () => {
+  const { text, refs } = buildContext(data);
+
+  it("gives every item a short reference", () => {
+    expect(text).toContain("t1: dictionary (2026-12-30)");
+    expect(text).toContain("  m1: salah");
+    expect(text).not.toContain("task-1");
+  });
+
+  it("resolves references to real ids", () => {
+    const actions = resolveActions(
+      [
+        { type: "update_task", ref: "t1", date: "none" },
+        { type: "complete_topic", ref: "m1" },
+        { type: "forget", ref: "p1" },
+      ],
+      refs,
+      (d) => d
+    );
+    expect(actions.map((a) => [a.type, a.id])).toEqual([
+      ["update_task", "task-1"],
+      ["complete_topic", "top-1"],
+      ["forget", "likes mornings"],
+    ]);
+    expect(actions[0]!.date).toBeNull();
+  });
+
+  it("drops unknown or mismatched references and empty changes", () => {
+    expect(
+      resolveActions(
+        [
+          { type: "delete_task", ref: "t9" },
+          { type: "delete_task", ref: "g1" },
+          { type: "update_task", ref: "t1" },
+          { type: "add_task", title: " " },
+        ],
+        refs,
+        (d) => d
+      )
+    ).toEqual([]);
+  });
+});

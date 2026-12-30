@@ -7,12 +7,17 @@ import { ArrowUp, Mic, Square, Trash2, Volume2, X } from "lucide-react";
 import {
   ASSISTANT_NAME,
   type AssistantReply,
-  type SuggestedTask,
 } from "@/lib/domain/assistant";
-import { openItems } from "@/lib/domain/completed";
+import {
+  buildContext,
+  resolveActions,
+  type Action,
+} from "@/lib/domain/assistant-actions";
+import { isTopicEntry, openItems } from "@/lib/domain/completed";
 import { applyGoalOrder } from "@/lib/domain/goal-order";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
+import { useRunActions } from "@/components/features/assistant/use-run-actions";
 import { useRecorder } from "@/components/features/assistant/use-recorder";
 import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
@@ -23,9 +28,9 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   text: string;
-  tasks?: SuggestedTask[];
-  /** Set once the suggested tasks were added or turned down. */
-  answered?: "added" | "dismissed";
+  actions?: Action[];
+  /** Set once the proposed changes were agreed to or turned down. */
+  answered?: "done" | "dismissed";
 }
 
 const SUGGESTIONS = ["ഇന്ന് എന്ത് ചെയ്യണം?", "ഈ ആഴ്ച എങ്ങനെ?"];
@@ -45,8 +50,9 @@ export function AssistantWorkspace() {
     userName,
     userEmail,
     todayStr,
-    createTask,
+    memories,
   } = useClarity();
+  const run = useRunActions();
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -90,36 +96,38 @@ export function AssistantWorkspace() {
   );
   const name = profile?.full_name?.trim() || userName?.trim() || "";
 
-  function context(): string {
+  function context() {
     const goalName = (id: string | null) =>
       goals.find((g) => g.id === id)?.title;
-    const pending = open
-      .slice(0, 80)
-      .map(
-        (t) =>
-          `- ${t.title}${t.scheduled_date ? ` (${t.scheduled_date})` : ""}${
-            goalName(t.goal_id) ? ` [goal: ${goalName(t.goal_id)}]` : ""
-          }`
-      );
-    const done = tasks
-      .filter((t) => t.status === "completed" && t.completed_at)
-      .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
-      .slice(0, 20)
-      .map((t) => `- ${t.title} (${t.completed_at!.slice(0, 10)})`);
-    const ideas = inboxItems
-      .filter((i) => !i.archived && !i.deleted_at)
-      .slice(0, 20)
-      .map((i) => `- ${i.text}`);
-    return [
-      "PENDING:",
-      ...pending,
-      "RECENTLY DONE:",
-      ...done,
-      "IDEAS:",
-      ...ideas,
-    ]
-      .join("\n")
-      .slice(0, 12_000);
+    return buildContext({
+      memories,
+      tasks: open
+        .filter((t) => !isTopicEntry(t))
+        .map((t) => ({
+          id: t.id,
+          title: t.title,
+          date: t.scheduled_date,
+          goal: goalName(t.goal_id),
+        })),
+      goals: applyGoalOrder(goals, goalOrder)
+        .filter((g) => !g.deleted_at && g.status !== "archived")
+        .map((g) => ({
+          id: g.id,
+          title: g.title,
+          topics: milestones
+            .filter(
+              (m) => m.goal_id === g.id && !m.completed && !m.deleted_at
+            )
+            .sort((a, b) => a.order - b.order),
+        })),
+      ideas: inboxItems
+        .filter((i) => !i.archived && !i.deleted_at)
+        .map((i) => ({ id: i.id, title: i.text })),
+      done: tasks
+        .filter((t) => t.status === "completed" && t.completed_at)
+        .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
+        .map((t) => t.title),
+    });
   }
 
   async function ask<T>(body: object): Promise<T> {
@@ -164,15 +172,29 @@ export function AssistantWorkspace() {
     setError(null);
     const history = messages
       .slice(-20)
-      .map(({ role, text }) => ({ role, text: text.slice(0, 4000) }));
+      // Tell the model what became of its earlier proposals.
+      .map(({ role, text, actions, answered }) => ({
+        role,
+        text: (actions?.length
+          ? `${text}\n[proposed: ${actions.map((a) => a.label).join("; ")}. User ${
+              answered === "done"
+                ? "agreed, it is done"
+                : answered === "dismissed"
+                  ? "said no"
+                  : "has not answered"
+            }]`
+          : text
+        ).slice(0, 4000),
+      }));
     const id = crypto.randomUUID();
     update((prev) => [...prev, { id, role: "user", text: message }]);
     setDraft("");
     try {
+      const { text, refs } = context();
       const data = await ask<AssistantReply>({
         message,
         name,
-        context: context(),
+        context: text,
         history,
       });
       update((prev) => [
@@ -181,7 +203,7 @@ export function AssistantWorkspace() {
           id: crypto.randomUUID(),
           role: "assistant",
           text: data.reply,
-          tasks: data.tasks,
+          actions: resolveActions(data.actions, refs, shortDate),
         },
       ]);
     } catch (err) {
@@ -202,19 +224,21 @@ export function AssistantWorkspace() {
   const answer = (id: string, answered: Message["answered"]) =>
     update((prev) => prev.map((m) => (m.id === id ? { ...m, answered } : m)));
 
-  async function addTasks(message: Message) {
-    answer(message.id, "added");
+  async function agree(message: Message) {
+    const actions = message.actions ?? [];
+    if (
+      actions.some((a) => a.type === "delete_task") &&
+      !window.confirm("Delete for good? This cannot be undone.")
+    ) {
+      return;
+    }
+    answer(message.id, "done");
+    setError(null);
     try {
-      for (const task of message.tasks ?? []) {
-        await createTask({
-          title: task.title,
-          scheduled_date: task.date,
-          priority: "medium",
-        });
-      }
+      await run(actions);
     } catch (err) {
       answer(message.id, undefined);
-      setError(err instanceof Error ? err.message : "Could not add the task.");
+      setError(err instanceof Error ? err.message : "Could not save that.");
     }
   }
 
@@ -279,7 +303,8 @@ export function AssistantWorkspace() {
             </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Your tasks, ideas and messages are sent to Google Gemini. On the
+            Your tasks, goals, ideas, remembered notes and messages are sent to
+            Google Gemini. On the
             free tier Google may use and review them, so leave out private
             details.
           </p>
@@ -299,37 +324,41 @@ export function AssistantWorkspace() {
               <p dir="auto" className="whitespace-pre-wrap">
                 {m.text}
               </p>
-              {m.tasks && m.tasks.length > 0 && (
+              {m.actions && m.actions.length > 0 && (
                 <>
                   <ul className="mt-3 space-y-2">
-                    {m.tasks.map((t, i) => (
+                    {m.actions.map((a, i) => (
                       <li
                         key={i}
-                        className="flex min-h-[56px] flex-col justify-center rounded-2xl border border-border px-4 py-2"
-                      >
-                        <span dir="auto" className="font-semibold">
-                          {t.title}
-                        </span>
-                        {t.date && (
-                          <span className="text-xs text-muted-foreground">
-                            {shortDate(t.date)}
-                          </span>
+                        dir="auto"
+                        className={cn(
+                          "flex min-h-[48px] items-center rounded-2xl border px-4 py-2 font-semibold break-words",
+                          a.type === "delete_task"
+                            ? "border-danger/40 text-danger"
+                            : "border-border"
                         )}
+                      >
+                        {a.label}
                       </li>
                     ))}
                   </ul>
                   {m.answered ? (
                     <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                      {m.answered === "added" ? "Added ✓" : "Not added"}
+                      {m.answered === "done" ? "Done ✓" : "Not changed"}
                     </p>
                   ) : (
                     <div className="mt-3 flex gap-2">
                       <button
                         type="button"
-                        onClick={() => void addTasks(m)}
-                        className="min-h-[44px] flex-1 rounded-full bg-accent font-semibold text-white"
+                        onClick={() => void agree(m)}
+                        className={cn(
+                          "min-h-[44px] flex-1 rounded-full font-semibold text-white",
+                          m.actions.some((a) => a.type === "delete_task")
+                            ? "bg-danger"
+                            : "bg-accent"
+                        )}
                       >
-                        ചേർക്കൂ
+                        ശരി
                       </button>
                       <button
                         type="button"

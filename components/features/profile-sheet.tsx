@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { LogOut, User } from "lucide-react";
+import { LogOut, Plus, User, X } from "lucide-react";
 import { useClarity } from "@/components/features/clarity-provider";
 import { ThemeToggle } from "@/components/features/theme-toggle";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
+import { MAX_MEMORY_LENGTH } from "@/lib/domain/assistant-actions";
 import { cn } from "@/lib/utils/cn";
 
 /** The signed-in photo, or the first letter of the name. */
@@ -44,7 +46,20 @@ export function ProfileSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const { userEmail, userName } = useClarity();
+  const { userEmail, userName, memories, addMemory, removeMemory } =
+    useClarity();
+  const [note, setNote] = React.useState("");
+  const [failed, setFailed] = React.useState(false);
+
+  const save = (change: Promise<void>) => {
+    setFailed(false);
+    change.catch(() => setFailed(true));
+  };
+  const add = () => {
+    if (!note.trim()) return;
+    save(addMemory(note));
+    setNote("");
+  };
 
   return (
     <BottomSheetDialog
@@ -70,6 +85,54 @@ export function ProfileSheet({
         Appearance
       </p>
       <ThemeToggle />
+
+      <p className="mt-5 mb-2 text-[13px] font-medium text-muted-foreground">
+        What the assistant remembers
+      </p>
+      <ul className="space-y-1.5">
+        {memories.map((m) => (
+          <li
+            key={m}
+            className="flex items-center gap-2 rounded-2xl bg-subtle py-1 pr-1 pl-3.5 text-sm"
+          >
+            <span dir="auto" className="min-w-0 flex-1 break-words">
+              {m}
+            </span>
+            <button
+              type="button"
+              aria-label={`Forget "${m}"`}
+              onClick={() => save(removeMemory(m))}
+              className="flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-border py-1 pr-1 pl-3.5">
+        <PlainTextInput
+          aria-label="Something to remember"
+          placeholder="e.g. I like reading in the morning"
+          value={note}
+          onChange={setNote}
+          onEnter={add}
+          maxLength={MAX_MEMORY_LENGTH}
+          className="flex-1 py-2 text-sm"
+        />
+        <button
+          type="button"
+          aria-label="Remember"
+          onClick={add}
+          className="flex h-10 w-10 shrink-0 items-center justify-center text-primary"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-1 text-sm text-danger">
+          Could not save. Please try again.
+        </p>
+      )}
 
       {userEmail ? (
         <form action="/auth/signout" method="post" className="mt-5">

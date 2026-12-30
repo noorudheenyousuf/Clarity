@@ -17,6 +17,8 @@ export interface ClaritySnapshot {
   userEmail: string | null;
   userName: string | null;
   userAvatar?: string | null;
+  /** Things the assistant was asked to remember. */
+  memories?: string[];
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
@@ -241,6 +243,8 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
       null,
     storageMode: "supabase",
     goalOrder: (user.user_metadata?.goal_order as string[] | undefined) ?? [],
+    memories:
+      (user.user_metadata?.assistant_memory as string[] | undefined) ?? [],
     profile: (profileRes.data as Profile | null) ?? null,
     categories: (categoriesRes.data as Category[] | null) ?? [],
     goals: (goalsRes.data as Goal[] | null) ?? [],
@@ -255,6 +259,21 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
 }
 
 /** Kept in the account's metadata so it follows the user across devices. */
+export async function saveMemoriesRecord(
+  memories: string[],
+  current: ClaritySnapshot
+): Promise<void> {
+  const supabase = createSupabaseBrowserClient();
+  if (current.storageMode === "supabase" && supabase) {
+    const { error } = await supabase.auth.updateUser({
+      data: { assistant_memory: memories },
+    });
+    if (error) throw new Error(error.message);
+    return;
+  }
+  writeLocalSnapshot({ ...current, memories });
+}
+
 export async function saveGoalOrderRecord(
   goalOrder: string[],
   current: ClaritySnapshot

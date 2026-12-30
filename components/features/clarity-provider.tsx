@@ -7,6 +7,7 @@ import {
   loadClaritySnapshot,
   rescheduleTaskRecord,
   saveGoalOrderRecord,
+  saveMemoriesRecord,
   deleteTaskRecord,
   toggleTaskCompleteRecord,
   updateTaskRecord,
@@ -43,6 +44,10 @@ import {
   writeCardColorForId,
   type CardColorKey,
 } from "@/lib/domain/card-colors";
+import {
+  MAX_MEMORIES,
+  MAX_MEMORY_LENGTH,
+} from "@/lib/domain/assistant-actions";
 import { getTodayDateString } from "@/lib/domain/dates";
 import type {
   CategoryCreateInput,
@@ -71,6 +76,9 @@ interface ClarityContextValue {
   userEmail: string | null;
   userName: string | null;
   userAvatar: string | null;
+  memories: string[];
+  addMemory: (text: string) => Promise<void>;
+  removeMemory: (text: string) => Promise<void>;
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
@@ -190,6 +198,35 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [commitSnapshot]
+  );
+
+  const changeMemories = React.useCallback(
+    async (change: (memories: string[]) => string[]) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      const memories = change(current.memories ?? []);
+      await saveMemoriesRecord(memories, current);
+      const latest = snapshotRef.current;
+      if (latest) commitSnapshot({ ...latest, memories });
+    },
+    [commitSnapshot]
+  );
+
+  // Kept small: in Supabase this lives in the sign-in token.
+  const addMemory = React.useCallback(
+    (text: string) =>
+      changeMemories((list) => {
+        const value = text.trim().slice(0, MAX_MEMORY_LENGTH);
+        if (!value || list.includes(value)) return list;
+        return [...list, value].slice(-MAX_MEMORIES);
+      }),
+    [changeMemories]
+  );
+
+  const removeMemory = React.useCallback(
+    (text: string) =>
+      changeMemories((list) => list.filter((m) => m !== text)),
+    [changeMemories]
   );
 
   const createTask = React.useCallback(
@@ -501,6 +538,9 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     storageMode: snapshot?.storageMode ?? "local",
     userEmail: snapshot?.userEmail ?? null,
     userName: snapshot?.userName ?? snapshot?.profile?.full_name ?? null,
+    memories: snapshot?.memories ?? [],
+    addMemory,
+    removeMemory,
     userAvatar:
       snapshot?.userAvatar ?? snapshot?.profile?.avatar_url ?? null,
     profile: snapshot?.profile ?? null,

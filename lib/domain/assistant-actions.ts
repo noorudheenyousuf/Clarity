@@ -1,0 +1,191 @@
+/** Changes the assistant may propose; each one is run only after a yes. */
+export const ACTION_TYPES = [
+  "add_task",
+  "update_task",
+  "complete_task",
+  "delete_task",
+  "add_goal",
+  "add_topic",
+  "complete_topic",
+  "move_goal_top",
+  "add_idea",
+  "idea_to_task",
+  "remember",
+  "forget",
+] as const;
+
+export type ActionType = (typeof ACTION_TYPES)[number];
+
+/** An action as the model writes it, pointing at items by short reference. */
+export interface RawAction {
+  type: ActionType;
+  ref?: string;
+  title?: string;
+  /** YYYY-MM-DD, or "none" to clear the date. */
+  date?: string;
+  topics?: string[];
+}
+
+export interface Action {
+  type: ActionType;
+  /** Database id of the item acted on; memory text for "forget". */
+  id?: string;
+  title?: string;
+  /** null clears the date; undefined leaves it alone. */
+  date?: string | null;
+  topics?: string[];
+  /** The line shown to the user before they agree. */
+  label: string;
+}
+
+export interface Item {
+  id: string;
+  title: string;
+}
+
+export interface AssistantData {
+  tasks: (Item & { date: string | null; goal?: string })[];
+  goals: (Item & { topics: Item[] })[];
+  ideas: Item[];
+  memories: string[];
+  done: string[];
+}
+
+export const MAX_MEMORIES = 15;
+export const MAX_MEMORY_LENGTH = 100;
+
+/** The data as text for the model, plus what each short reference stands for. */
+export function buildContext(data: AssistantData) {
+  const refs = new Map<string, Item>();
+  const ref = (prefix: string, index: number, item: Item) => {
+    const key = `${prefix}${index + 1}`;
+    refs.set(key, item);
+    return key;
+  };
+  let topic = 0;
+
+  const lines = [
+    "ABOUT THE USER (their likes and habits):",
+    ...data.memories.map(
+      (text, i) => `${ref("p", i, { id: text, title: text })}: ${text}`
+    ),
+    "PENDING TASKS:",
+    ...data.tasks
+      .slice(0, 60)
+      .map(
+        (t, i) =>
+          `${ref("t", i, t)}: ${t.title}${t.date ? ` (${t.date})` : ""}${
+            t.goal ? ` [goal: ${t.goal}]` : ""
+          }`
+      ),
+    "GOALS AND THEIR UNFINISHED TOPICS:",
+    ...data.goals
+      .slice(0, 20)
+      .flatMap((g, i) => [
+        `${ref("g", i, g)}: ${g.title}`,
+        ...g.topics
+          .slice(0, 15)
+          .map((m) => `  ${ref("m", topic++, m)}: ${m.title}`),
+      ]),
+    "IDEAS:",
+    ...data.ideas
+      .slice(0, 20)
+      .map((idea, i) => `${ref("i", i, idea)}: ${idea.title}`),
+    "RECENTLY DONE:",
+    ...data.done.slice(0, 15).map((title) => `- ${title}`),
+  ];
+
+  return { text: lines.join("\n").slice(0, 12_000), refs };
+}
+
+/** Which kind of reference each action needs. */
+const NEEDS: Partial<Record<ActionType, string>> = {
+  update_task: "t",
+  complete_task: "t",
+  delete_task: "t",
+  add_topic: "g",
+  complete_topic: "m",
+  move_goal_top: "g",
+  idea_to_task: "i",
+  forget: "p",
+};
+
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** Turns model output into actions on real items, dropping anything unclear. */
+export function resolveActions(
+  raw: RawAction[],
+  refs: ReadonlyMap<string, Item>,
+  formatDate: (date: string) => string
+): Action[] {
+  return raw.slice(0, 8).flatMap((a): Action[] => {
+    const prefix = NEEDS[a.type];
+    const item =
+      prefix && a.ref?.startsWith(prefix) ? refs.get(a.ref) : undefined;
+    if (prefix && !item) return [];
+
+    const title = a.title?.trim().slice(0, 200) || undefined;
+    const date =
+      a.date === "none" ? null : a.date && isDate(a.date) ? a.date : undefined;
+    const when = date ? ` · ${formatDate(date)}` : "";
+    const action = (label: string, rest: Partial<Action> = {}): Action[] => [
+      { type: a.type, id: item?.id, label, ...rest },
+    ];
+
+    switch (a.type) {
+      case "add_task":
+        return title
+          ? action(`New task: ${title}${when}`, { title, date: date ?? null })
+          : [];
+      case "update_task": {
+        if ((!title || title === item!.title) && date === undefined) return [];
+        const changes = [
+          title && title !== item!.title ? `rename to "${title}"` : "",
+          date === null ? "clear date" : date ? formatDate(date) : "",
+        ].filter(Boolean);
+        return action(`${item!.title} → ${changes.join(", ")}`, {
+          title,
+          date,
+        });
+      }
+      case "complete_task":
+      case "complete_topic":
+        return action(`Mark done: ${item!.title}`);
+      case "delete_task":
+        return action(`Delete: ${item!.title}`);
+      case "add_goal": {
+        const topics = (a.topics ?? [])
+          .map((t) => t.trim().slice(0, 200))
+          .filter(Boolean)
+          .slice(0, 10);
+        return title
+          ? action(
+              `New goal: ${title}${topics.length ? ` (${topics.join(", ")})` : ""}`,
+              { title, topics }
+            )
+          : [];
+      }
+      case "add_topic":
+        return title
+          ? action(`New topic in ${item!.title}: ${title}`, { title })
+          : [];
+      case "move_goal_top":
+        return action(`Move goal to the top: ${item!.title}`);
+      case "add_idea":
+        return title ? action(`New idea: ${title}`, { title }) : [];
+      case "idea_to_task":
+        return action(`Idea to task: ${item!.title}${when}`, {
+          title: title ?? item!.title.slice(0, 200),
+          date: date ?? null,
+        });
+      case "remember": {
+        const text = title?.slice(0, MAX_MEMORY_LENGTH);
+        return text ? action(`Remember: ${text}`, { title: text }) : [];
+      }
+      case "forget":
+        return action(`Forget: ${item!.title}`);
+      default:
+        return [];
+    }
+  });
+}

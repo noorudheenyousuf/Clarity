@@ -6,6 +6,7 @@ import {
   createTaskRecord,
   loadClaritySnapshot,
   rescheduleTaskRecord,
+  saveGoalOrderRecord,
   softDeleteTaskRecord,
   toggleTaskCompleteRecord,
   updateTaskRecord,
@@ -72,6 +73,8 @@ interface ClarityContextValue {
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
+  goalOrder: string[];
+  setGoalOrder: (goalOrder: string[]) => Promise<void>;
   milestones: Milestone[];
   tasks: Task[];
   reschedules: TaskReschedule[];
@@ -168,6 +171,25 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const setGoalOrder = React.useCallback(
+    async (goalOrder: string[]) => {
+      const current = snapshotRef.current;
+      if (!current) return;
+      // Show the new order at once; put the old one back if saving fails.
+      commitSnapshot({ ...current, goalOrder });
+      try {
+        await saveGoalOrderRecord(goalOrder, current);
+      } catch (err) {
+        const latest = snapshotRef.current;
+        if (latest) {
+          commitSnapshot({ ...latest, goalOrder: current.goalOrder });
+        }
+        throw err;
+      }
+    },
+    [commitSnapshot]
+  );
 
   const createTask = React.useCallback(
     async (input: TaskCreateInput) => {
@@ -481,6 +503,8 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     profile: snapshot?.profile ?? null,
     categories: snapshot?.categories ?? [],
     goals: snapshot?.goals ?? [],
+    goalOrder: snapshot?.goalOrder ?? [],
+    setGoalOrder,
     milestones: snapshot?.milestones ?? [],
     tasks: snapshot?.tasks ?? [],
     reschedules: snapshot?.reschedules ?? [],

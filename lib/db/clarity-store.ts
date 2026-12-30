@@ -26,6 +26,8 @@ export interface ClaritySnapshot {
   habits: Habit[];
   habitCompletions: HabitCompletion[];
   storageMode: "supabase" | "local";
+  /** Goal ids, most important first. */
+  goalOrder: string[];
 }
 
 const LOCAL_STORAGE_KEY = "clarity_local_store_v1";
@@ -86,6 +88,7 @@ function createInitialLocalSnapshot(): ClaritySnapshot {
     inboxItems: [],
     habits: [],
     habitCompletions: [],
+    goalOrder: [],
   };
 }
 
@@ -232,6 +235,7 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     userEmail,
     userName,
     storageMode: "supabase",
+    goalOrder: (user.user_metadata?.goal_order as string[] | undefined) ?? [],
     profile: (profileRes.data as Profile | null) ?? null,
     categories: (categoriesRes.data as Category[] | null) ?? [],
     goals: (goalsRes.data as Goal[] | null) ?? [],
@@ -243,6 +247,22 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
     habitCompletions:
       (habitCompletionsRes.data as HabitCompletion[] | null) ?? [],
   };
+}
+
+/** Kept in the account's metadata so it follows the user across devices. */
+export async function saveGoalOrderRecord(
+  goalOrder: string[],
+  current: ClaritySnapshot
+): Promise<void> {
+  const supabase = createSupabaseBrowserClient();
+  if (current.storageMode === "supabase" && supabase) {
+    const { error } = await supabase.auth.updateUser({
+      data: { goal_order: goalOrder },
+    });
+    if (error) throw new Error(error.message);
+    return;
+  }
+  writeLocalSnapshot({ ...current, goalOrder });
 }
 
 export async function createTaskRecord(

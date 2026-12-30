@@ -3,11 +3,13 @@
 import * as React from "react";
 import { Check, Pencil, Target } from "lucide-react";
 import { getCardColorSpec } from "@/lib/domain/card-colors";
+import { applyGoalOrder, moveGoal } from "@/lib/domain/goal-order";
 import { sortMilestones } from "@/lib/domain/goals";
 import { cn } from "@/lib/utils/cn";
 import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
+import { SortableGoals, SortableGoalCard } from "@/components/features/goals/sortable-goals";
 import { FocusGoalSheet } from "@/components/features/goals/focus-goal-sheet";
 import { BidiText } from "@/components/ui/bidi-text";
 import type { Goal, Milestone } from "@/types";
@@ -17,6 +19,8 @@ export function GoalsWorkspace() {
     loading,
     error,
     goals,
+    goalOrder,
+    setGoalOrder,
     milestones,
     tasks,
     todayStr,
@@ -26,14 +30,19 @@ export function GoalsWorkspace() {
     toggleMilestoneComplete,
   } = useClarity();
   const [tab, setTab] = React.useState<"active" | "completed">("active");
+  const [orderFailed, setOrderFailed] = React.useState(false);
   const [addingId, setAddingId] = React.useState<string | null>(null);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [editingGoal, setEditingGoal] = React.useState<Goal | null>(null);
 
   const visibleGoals = React.useMemo(
-    () => goals.filter((g) => !g.deleted_at && g.status !== "archived"),
-    [goals]
+    () =>
+      applyGoalOrder(
+        goals.filter((g) => !g.deleted_at && g.status !== "archived"),
+        goalOrder
+      ),
+    [goals, goalOrder]
   );
 
   const isDone = (goal: Goal) => {
@@ -49,6 +58,18 @@ export function GoalsWorkspace() {
   const shownGoals = visibleGoals.filter(
     (g) => isDone(g) === (tab === "completed")
   );
+
+  function reorder(fromId: string, toId: string) {
+    setOrderFailed(false);
+    void setGoalOrder(
+      moveGoal(
+        visibleGoals.map((g) => g.id),
+        shownGoals.map((g) => g.id),
+        fromId,
+        toId
+      )
+    ).catch(() => setOrderFailed(true));
+  }
 
   function openGoal(goal: Goal | null) {
     setEditingGoal(goal);
@@ -116,6 +137,12 @@ export function GoalsWorkspace() {
           ))}
         </div>
 
+        {orderFailed && (
+          <p role="alert" className="mb-3 text-sm text-danger">
+            Could not save the new order. Please try again.
+          </p>
+        )}
+
         {loading ? (
           <div className="focus-card py-10 text-center text-sm text-muted-foreground">
             Loading goals...
@@ -137,7 +164,11 @@ export function GoalsWorkspace() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+          <SortableGoals
+            ids={shownGoals.map((g) => g.id)}
+            onMove={reorder}
+            onDragStart={() => setExpandedId(null)}
+          >
             {shownGoals.map((goal) => {
               const isOpen = expandedId === goal.id;
               const topics = sortMilestones(
@@ -152,12 +183,15 @@ export function GoalsWorkspace() {
               const color = getCardColorSpec(cardColors[goal.id]).hex;
 
               return (
-                <section key={goal.id} className="focus-card min-w-0">
+                <SortableGoalCard key={goal.id} id={goal.id}>
+                  {(handle) => (
+                    <>
                   <button
+                    {...handle}
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setExpandedId(isOpen ? null : goal.id)}
-                    className="block w-full p-[18px] text-left"
+                    className="block w-full touch-manipulation p-[18px] text-left select-none [-webkit-touch-callout:none]"
                   >
                     <div className="flex items-center gap-3">
                       <span
@@ -279,10 +313,12 @@ export function GoalsWorkspace() {
                       </button>
                     </div>
                   )}
-                </section>
+                    </>
+                  )}
+                </SortableGoalCard>
               );
             })}
-          </div>
+          </SortableGoals>
         )}
       </div>
 

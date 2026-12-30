@@ -9,12 +9,6 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { BidiText } from "@/components/ui/bidi-text";
 import type { Task } from "@/types";
 
-function formatTime(time: string): string {
-  const [hh, mm] = time.split(":").map(Number);
-  if (hh === undefined || mm === undefined || Number.isNaN(hh + mm)) return time;
-  return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh >= 12 ? "PM" : "AM"}`;
-}
-
 /** Colour of a task: its own card colour, else its goal's. */
 export function useTaskAccent() {
   const { cardColors } = useClarity();
@@ -29,15 +23,12 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   /** Coloured left edge instead of a dot (planner timeline). */
   edge?: boolean;
-  /** Just the title, plus the goal name for goal tasks. */
-  titleOnly?: boolean;
 }
 
 export function TaskRow({
   task,
   onOpen,
   edge = false,
-  titleOnly = false,
 }: TaskRowProps) {
   const { goals, milestones, toggleTaskComplete, toggleMilestoneComplete } =
     useClarity();
@@ -54,16 +45,6 @@ export function TaskRow({
   const accent = useTaskAccent()(task);
   const done = task.status === "completed";
   const goalTitle = goals.find((g) => g.id === task.goal_id)?.title;
-  const meta = (
-    titleOnly
-      ? [goalTitle]
-      : [
-          task.scheduled_time ? formatTime(task.scheduled_time) : null,
-          goalTitle ?? (edge || task.scheduled_time ? null : "Anytime"),
-        ]
-  )
-    .filter(Boolean)
-    .join(" · ");
   return (
     <div
       role={isTopic ? undefined : "button"}
@@ -78,7 +59,8 @@ export function TaskRow({
       }}
       style={edge ? { borderLeft: `4px solid ${accent}` } : undefined}
       className={cn(
-        "focus-card flex w-full min-w-0 items-center gap-3 px-4 py-3.5",
+        // Same height with or without a goal name.
+        "focus-card flex min-h-[72px] w-full min-w-0 items-center gap-3 px-4 py-3.5",
         !isTopic && "cursor-pointer transition-transform active:scale-[0.985]"
       )}
     >
@@ -111,7 +93,7 @@ export function TaskRow({
             done && "text-muted-foreground line-through"
           )}
         />
-        {(meta || (!edge && !titleOnly)) && (
+        {goalTitle && (
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
             {!edge && (
               <span
@@ -120,7 +102,7 @@ export function TaskRow({
                 className="h-1.5 w-1.5 shrink-0 rounded-full"
               />
             )}
-            <span className="truncate">{meta}</span>
+            <span className="truncate">{goalTitle}</span>
           </p>
         )}
       </div>

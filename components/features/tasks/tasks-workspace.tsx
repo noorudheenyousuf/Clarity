@@ -155,7 +155,6 @@ export function TasksWorkspace() {
                     key={task.id}
                     task={task}
                     onOpen={openTask}
-                    titleOnly
                   />
                 ))}
               </div>

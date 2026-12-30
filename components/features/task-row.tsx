@@ -29,15 +29,15 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   /** Coloured left edge instead of a dot (planner timeline). */
   edge?: boolean;
-  /** Shown before the time, for lists that span several days. */
-  dateLabel?: string;
+  /** Just the title, plus the goal name for goal tasks. */
+  titleOnly?: boolean;
 }
 
 export function TaskRow({
   task,
   onOpen,
   edge = false,
-  dateLabel,
+  titleOnly = false,
 }: TaskRowProps) {
   const { goals, milestones, toggleTaskComplete, toggleMilestoneComplete } =
     useClarity();
@@ -54,14 +54,16 @@ export function TaskRow({
   const accent = useTaskAccent()(task);
   const done = task.status === "completed";
   const goalTitle = goals.find((g) => g.id === task.goal_id)?.title;
-  const meta = [
-    dateLabel,
-    task.scheduled_time ? formatTime(task.scheduled_time) : null,
-    goalTitle ?? (edge || dateLabel || task.scheduled_time ? null : "Anytime"),
-  ]
+  const meta = (
+    titleOnly
+      ? [goalTitle]
+      : [
+          task.scheduled_time ? formatTime(task.scheduled_time) : null,
+          goalTitle ?? (edge || task.scheduled_time ? null : "Anytime"),
+        ]
+  )
     .filter(Boolean)
     .join(" · ");
-
   return (
     <div
       role={isTopic ? undefined : "button"}
@@ -109,7 +111,7 @@ export function TaskRow({
             done && "text-muted-foreground line-through"
           )}
         />
-        {(meta || !edge) && (
+        {(meta || (!edge && !titleOnly)) && (
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
             {!edge && (
               <span

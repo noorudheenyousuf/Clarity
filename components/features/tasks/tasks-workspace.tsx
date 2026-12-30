@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { format } from "date-fns";
 import {
   completedCounts,
   completedDay,
@@ -21,9 +20,6 @@ import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
 import type { Task } from "@/types";
 
 const PAGE_SIZE = 50;
-
-const shortDate = (value: string) =>
-  format(new Date(`${value}T00:00:00`), "EEE, d MMM yyyy");
 
 interface Group {
   label: string;
@@ -154,12 +150,12 @@ export function TasksWorkspace() {
             <section key={group.label} className="mt-5">
               <h2 className="mb-2.5 text-[15px] font-bold">{group.label}</h2>
               <div className="space-y-2.5">
-                {group.rows.map(({ task, date }) => (
+                {group.rows.map(({ task }) => (
                   <TaskRow
                     key={task.id}
                     task={task}
                     onOpen={openTask}
-                    dateLabel={date ? shortDate(date) : undefined}
+                    titleOnly
                   />
                 ))}
               </div>

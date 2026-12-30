@@ -9,10 +9,11 @@ import {
 
 export const maxDuration = 60;
 
-// The second is used if the first is unavailable.
+// Each is tried in turn while the one before is missing or overloaded.
 const MODELS = [
   process.env.GEMINI_MODEL || "gemini-3.8-flash",
   "gemini-flash-latest",
+  "gemini-flash-lite-latest",
 ];
 
 const fail = (error: string, status: number) =>
@@ -60,7 +61,8 @@ export async function POST(request: Request) {
     },
   });
 
-  let status = 502;
+  let status = 0;
+  let detail = "no response";
   for (const model of MODELS) {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -82,15 +84,20 @@ export async function POST(request: Request) {
       return NextResponse.json(reply);
     }
     status = res.status;
-    console.error("Gemini request failed", model, res.status);
-    if (res.status !== 404) break;
+    detail = String(
+      (await res.json().catch(() => null))?.error?.message ?? res.statusText
+    ).slice(0, 200);
+    console.error("Gemini request failed", model, status, detail);
+    // A missing, busy or used-up model: the next one may still answer.
+    if (status !== 404 && status !== 429 && status < 500) break;
   }
 
   if (status === 429) {
     return fail("The free limit is used up for now. Try again later.", 429);
   }
+  const reason = status ? `${status}: ${detail}` : detail;
   if (status === 400 || status === 403) {
-    return fail("Gemini rejected the request. Check the API key.", 502);
+    return fail(`Gemini rejected the request (${reason})`, 502);
   }
-  return fail("The assistant is not reachable. Please try again.", 502);
+  return fail(`The assistant is not reachable (${reason})`, 502);
 }

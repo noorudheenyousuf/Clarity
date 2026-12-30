@@ -22,13 +22,20 @@ import {
   resolveActions,
   type Action,
 } from "@/lib/domain/assistant-actions";
-import { isTopicEntry, openItems } from "@/lib/domain/completed";
+import {
+  completedDay,
+  completedItems,
+  isTopicEntry,
+  openItems,
+} from "@/lib/domain/completed";
+import { addDaysToDateString } from "@/lib/domain/dates";
 import { applyGoalOrder } from "@/lib/domain/goal-order";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { useRunActions } from "@/components/features/assistant/use-run-actions";
 import { ChatDrawer } from "@/components/features/assistant/chat-drawer";
 import { useChats } from "@/components/features/assistant/use-chats";
+import { useDailyBrief } from "@/components/features/assistant/use-daily-brief";
 import { useRecorder } from "@/components/features/assistant/use-recorder";
 import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
@@ -46,7 +53,14 @@ interface Message {
   quick?: boolean;
 }
 
-const SUGGESTIONS = ["ഇന്ന് എന്ത് ചെയ്യണം?", "ഈ ആഴ്ച എങ്ങനെ?"];
+const SUGGESTIONS = [
+  { label: "ഇന്ന് എന്ത് ചെയ്യണം?", message: "ഇന്ന് എന്ത് ചെയ്യണം?" },
+  {
+    label: "ആഴ്ചയിലെ വിലയിരുത്തൽ",
+    message:
+      "ഈ ആഴ്ചയിലെ വിലയിരുത്തൽ തരൂ: എന്ത് തീർത്തു, എന്ത് നീണ്ടുപോകുന്നു, അടുത്ത ആഴ്ച എന്തിൽ ശ്രദ്ധിക്കണം?",
+  },
+];
 
 const shortDate = (value: string) =>
   format(new Date(`${value}T00:00:00`), "EEE, d MMM");
@@ -125,10 +139,14 @@ export function AssistantWorkspace() {
       ideas: inboxItems
         .filter((i) => !i.archived && !i.deleted_at)
         .map((i) => ({ id: i.id, title: i.text })),
-      done: tasks
-        .filter((t) => t.status === "completed" && t.completed_at)
-        .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
-        .map((t) => t.title),
+      done: completedItems(tasks, milestones, goals)
+        .map((t) => ({
+          title: t.title,
+          day: completedDay(t, profile?.timezone) ?? "",
+        }))
+        .filter((t) => t.day >= addDaysToDateString(todayStr, -6))
+        .sort((a, b) => b.day.localeCompare(a.day))
+        .map((t) => `${t.title} (${t.day})`),
     });
   }
 
@@ -167,6 +185,20 @@ export function AssistantWorkspace() {
       setWriting(false);
     }
   }
+
+  const { brief, loading: briefing } = useDailyBrief(
+    loading ? null : (userEmail ?? "local"),
+    todayStr,
+    async (message) => {
+      const data = await ask<AssistantReply>({
+        message,
+        name,
+        context: context().text,
+        history: [],
+      });
+      return data.reply;
+    }
+  );
 
   async function send(message: string) {
     if (busy || loading) return;
@@ -301,6 +333,14 @@ export function AssistantWorkspace() {
               ? `ഇന്ന് ${today.length} കാര്യങ്ങൾ ബാക്കിയുണ്ട്.`
               : "ഇന്നത്തേക്ക് ഒന്നും ബാക്കിയില്ല."}
           </p>
+          {(brief || briefing) && (
+            <p
+              dir="auto"
+              className="mt-3 rounded-2xl bg-subtle px-4 py-3 text-sm whitespace-pre-wrap"
+            >
+              {brief ?? "ഇന്നത്തെ brief തയ്യാറാക്കുന്നു…"}
+            </p>
+          )}
           {today.length > 0 && (
             <div className="mt-3 space-y-2">
               {today.slice(0, 4).map((task) => (
@@ -424,13 +464,13 @@ export function AssistantWorkspace() {
           </button>
           {SUGGESTIONS.map((s) => (
             <button
-              key={s}
+              key={s.label}
               type="button"
               disabled={busy}
-              onClick={() => void send(s)}
+              onClick={() => void send(s.message)}
               className="focus-card shrink-0 px-3.5 py-2 text-xs font-semibold text-primary"
             >
-              {s}
+              {s.label}
             </button>
           ))}
         </div>

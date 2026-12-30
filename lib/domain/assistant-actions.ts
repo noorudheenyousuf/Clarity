@@ -99,8 +99,8 @@ export function buildContext(data: AssistantData) {
     ...data.ideas
       .slice(0, 20)
       .map((idea, i) => `${ref("i", i, idea)}: ${idea.title}`),
-    "RECENTLY DONE:",
-    ...data.done.slice(0, 15).map((title) => `- ${title}`),
+    `DONE IN THE LAST 7 DAYS (${data.done.length}):`,
+    ...data.done.slice(0, 30).map((title) => `- ${title}`),
   ];
 
   return { text: lines.join("\n").slice(0, 12_000), refs };

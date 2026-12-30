@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import type { Goal, Milestone, Task } from "@/types";
 import { addDaysToDateString, getTodayDateString } from "./dates";
+import { sortMilestones } from "./goals";
 import { getWeekDates } from "./planner";
 
 /** The calendar day (YYYY-MM-DD, user's timezone) a task was ticked off. */
@@ -43,6 +44,30 @@ const TOPIC_PREFIX = "topic:";
 
 export const isTopicEntry = (task: Task) => task.id.startsWith(TOPIC_PREFIX);
 
+function topicEntry(m: Milestone): Task {
+  return {
+    id: `${TOPIC_PREFIX}${m.id}`,
+    user_id: m.user_id,
+    title: m.title,
+    description: null,
+    scheduled_date: null,
+    scheduled_time: null,
+    duration_minutes: null,
+    priority: "medium",
+    category_id: null,
+    status: m.completed ? "completed" : "pending",
+    completed_at: m.completed ? (m.completed_at ?? m.updated_at) : null,
+    goal_id: m.goal_id,
+    milestone_id: m.id,
+    google_event_id: null,
+    notes: null,
+    archived_at: null,
+    created_at: m.created_at,
+    updated_at: m.updated_at,
+    deleted_at: null,
+  };
+}
+
 /**
  * Completed tasks plus goal topics ticked off directly, shaped as tasks so the
  * same lists and counts can show them. A topic finished through a task is
@@ -65,49 +90,44 @@ export function completedItems(
         liveGoals.has(m.goal_id) &&
         !covered.has(m.id)
     )
-    .map(
-      (m): Task => ({
-        id: `${TOPIC_PREFIX}${m.id}`,
-        user_id: m.user_id,
-        title: m.title,
-        description: null,
-        scheduled_date: null,
-        scheduled_time: null,
-        duration_minutes: null,
-        priority: "medium",
-        category_id: null,
-        status: "completed",
-        completed_at: m.completed_at ?? m.updated_at,
-        goal_id: m.goal_id,
-        milestone_id: m.id,
-        google_event_id: null,
-        notes: null,
-        archived_at: null,
-        created_at: m.created_at,
-        updated_at: m.updated_at,
-        deleted_at: null,
-      })
-    );
+    .map((m) => topicEntry(m));
 
   const at = (t: Task) => t.completed_at ?? t.updated_at;
   return [...done, ...topics].sort((a, b) => at(b).localeCompare(at(a)));
 }
 
-/** Pending tasks outside goals: dated ones first (oldest first), then undated. */
-export function openLooseTasks(tasks: Task[]): Task[] {
-  return tasks
-    .filter(
-      (t) =>
-        !t.deleted_at &&
-        !t.archived_at &&
-        t.status === "pending" &&
-        !t.goal_id &&
-        !t.milestone_id
-    )
+/**
+ * Everything still to do: all pending tasks (dated first, oldest first, then
+ * undated), followed by unfinished goal topics that have no task of their own.
+ */
+export function openItems(
+  tasks: Task[],
+  milestones: Milestone[],
+  goals: Goal[]
+): Task[] {
+  const open = tasks
+    .filter((t) => !t.deleted_at && !t.archived_at && t.status === "pending")
     .sort(
       (a, b) =>
         (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") ||
         (a.scheduled_time ?? "99").localeCompare(b.scheduled_time ?? "99") ||
         a.created_at.localeCompare(b.created_at)
     );
+  const covered = new Set(open.map((t) => t.milestone_id));
+
+  const topics = goals
+    .filter((g) => !g.deleted_at && g.status !== "archived")
+    .flatMap((goal) =>
+      sortMilestones(
+        milestones.filter(
+          (m) =>
+            m.goal_id === goal.id &&
+            !m.deleted_at &&
+            !m.completed &&
+            !covered.has(m.id)
+        )
+      ).map((m) => topicEntry(m))
+    );
+
+  return [...open, ...topics];
 }

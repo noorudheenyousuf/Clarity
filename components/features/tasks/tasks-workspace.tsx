@@ -7,8 +7,10 @@ import {
   completedDay,
   completedGroupLabel,
   completedItems,
-  openLooseTasks,
+  isTopicEntry,
+  openItems,
 } from "@/lib/domain/completed";
+import { applyGoalOrder } from "@/lib/domain/goal-order";
 import { addDaysToDateString } from "@/lib/domain/dates";
 import { cn } from "@/lib/utils/cn";
 import { useAddAction } from "@/components/features/add-action";
@@ -40,8 +42,16 @@ function groupBy(rows: Group["rows"], labelOf: (date: string | null) => string) 
 }
 
 export function TasksWorkspace() {
-  const { loading, error, tasks, milestones, goals, profile, todayStr } =
-    useClarity();
+  const {
+    loading,
+    error,
+    tasks,
+    milestones,
+    goals,
+    goalOrder,
+    profile,
+    todayStr,
+  } = useClarity();
   const [tab, setTab] = React.useState<"todo" | "completed">("todo");
   const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
@@ -54,7 +64,7 @@ export function TasksWorkspace() {
   useAddAction(() => openTask(null));
 
   const tomorrowStr = addDaysToDateString(todayStr, 1);
-  const open = openLooseTasks(tasks);
+  const open = openItems(tasks, milestones, applyGoalOrder(goals, goalOrder));
   const done = completedItems(tasks, milestones, goals).map((task) => ({
     task,
     date: completedDay(task, profile?.timezone),
@@ -67,9 +77,14 @@ export function TasksWorkspace() {
   const groups =
     tab === "todo"
       ? groupBy(
-          open.map((task) => ({ task, date: task.scheduled_date })),
+          // Topics have no date; "" marks them apart from undated tasks.
+          open.map((task) => ({
+            task,
+            date: isTopicEntry(task) ? "" : task.scheduled_date,
+          })),
           (date) => {
-            if (!date) return "No date";
+            if (date === "") return "From goals";
+            if (date === null) return "No date";
             if (date < todayStr) return "Overdue";
             if (date === todayStr) return "Today";
             if (date === tomorrowStr) return "Tomorrow";

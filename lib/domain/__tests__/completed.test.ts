@@ -4,7 +4,7 @@ import {
   completedDay,
   completedGroupLabel,
   completedItems,
-  openLooseTasks,
+  openItems,
 } from "../completed";
 import type { Goal, Milestone, Task } from "@/types";
 
@@ -65,14 +65,28 @@ describe("completed tasks", () => {
     expect(items.map((i) => i.id)).toEqual(["topic:direct", "t"]);
   });
 
-  it("lists open tasks without a goal, undated last", () => {
-    const list = openLooseTasks([
-      task("undated", {}),
-      task("later", { scheduled_date: "2027-01-05" }),
-      task("goal", { goal_id: "g" }),
-      task("done", { status: "completed" }),
-      task("missed", { scheduled_date: "2026-12-01" }),
+  it("lists every open task, then goal topics without a task", () => {
+    const topic = (id: string, completed = false) =>
+      ({ id, goal_id: "g", completed, order: 0, created_at: id }) as Milestone;
+    const list = openItems(
+      [
+        task("undated", {}),
+        task("later", { scheduled_date: "2027-01-05" }),
+        task("picked", {
+          scheduled_date: "2026-12-30",
+          goal_id: "g",
+          milestone_id: "m1",
+        }),
+        task("done", { status: "completed" }),
+      ],
+      [topic("m1"), topic("m2"), topic("m3", true)],
+      [{ id: "g", status: "active" } as Goal]
+    );
+    expect(list.map((t) => t.id)).toEqual([
+      "picked",
+      "later",
+      "undated",
+      "topic:m2",
     ]);
-    expect(list.map((t) => t.id)).toEqual(["missed", "later", "undated"]);
   });
 });

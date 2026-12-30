@@ -9,11 +9,12 @@ import {
 
 export const maxDuration = 60;
 
-// Each is tried in turn while the one before is missing or overloaded.
+// Tried in turn while the one before is missing, slow or overloaded. The Lite
+// model comes first: it answers within the time limit on the free tier.
 const MODELS = [
-  process.env.GEMINI_MODEL || "gemini-3.8-flash",
+  process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
-  "gemini-flash-lite-latest",
 ];
 
 const fail = (error: string, status: number) =>
@@ -74,6 +75,7 @@ async function answer(request: Request) {
 
   let status = 0;
   let detail = "no response";
+  const failures: string[] = [];
   // Answer before the platform's own time limit cuts the request off.
   const deadline = Date.now() + 50_000;
   for (const model of MODELS) {
@@ -85,12 +87,13 @@ async function answer(request: Request) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body,
-        signal: AbortSignal.timeout(Math.min(left, 25_000)),
+        signal: AbortSignal.timeout(Math.min(left, 20_000)),
       }
     ).catch((err: Error) => {
       status = 0;
-      detail = `${model}: ${err.name === "TimeoutError" ? "timed out" : err.message}`;
-      console.error("Gemini request failed", detail);
+      detail = err.name === "TimeoutError" ? "timed out" : err.message;
+      failures.push(`${model}: ${detail}`);
+      console.error("Gemini request failed", model, detail);
       return null;
     });
     if (!res) continue;
@@ -108,6 +111,7 @@ async function answer(request: Request) {
     detail = String(
       (await res.json().catch(() => null))?.error?.message ?? res.statusText
     ).slice(0, 200);
+    failures.push(`${model}: ${status}`);
     console.error("Gemini request failed", model, status, detail);
     // A missing, busy or used-up model: the next one may still answer.
     if (status !== 404 && status !== 429 && status < 500) break;
@@ -120,5 +124,5 @@ async function answer(request: Request) {
   if (status === 400 || status === 403) {
     return fail(`Gemini rejected the request (${reason})`, 502);
   }
-  return fail(`The assistant is not reachable (${reason})`, 502);
+  return fail(`The assistant is not reachable (${failures.join("; ")})`, 502);
 }

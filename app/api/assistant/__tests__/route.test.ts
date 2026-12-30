@@ -54,6 +54,6 @@ describe("assistant route", () => {
       vi.fn(async () => answer(404, { error: { message: "not found" } }))
     );
     const res = await send();
-    expect((await res.json()).error).toContain("404: not found");
+    expect((await res.json()).error).toContain("gemini-flash-lite-latest: 404");
   });
 });

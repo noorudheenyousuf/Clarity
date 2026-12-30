@@ -170,6 +170,13 @@ export function HomeDashboard() {
               )}
 
               <div className="mt-3 flex gap-2.5">
+                <Link
+                  href="/tasks"
+                  className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-1 text-sm font-semibold text-primary"
+                >
+                  View all
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
                 {picks.canSwap && (
                   <button
                     type="button"
@@ -181,13 +188,6 @@ export function HomeDashboard() {
                     Other picks
                   </button>
                 )}
-                <Link
-                  href="/tasks"
-                  className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-1 text-sm font-semibold text-primary"
-                >
-                  View all tasks
-                  <ChevronRight className="h-4 w-4" />
-                </Link>
               </div>
 
               <CompletedSection tasks={doneToday} onOpen={openTask} />

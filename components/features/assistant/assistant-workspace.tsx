@@ -150,7 +150,9 @@ export function AssistantWorkspace() {
         | (AssistantReply & { error?: string })
         | null;
       if (!res.ok || !data?.reply) {
-        throw new Error(data?.error ?? "Something went wrong. Please retry.");
+        throw new Error(
+          data?.error ?? `Something went wrong (HTTP ${res.status}).`
+        );
       }
       update((prev) => [
         ...prev.map((m) =>

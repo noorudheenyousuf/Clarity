@@ -20,6 +20,17 @@ const fail = (error: string, status: number) =>
   NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
+  // Every failure must reach the app as a message it can show.
+  try {
+    return await answer(request);
+  } catch (err) {
+    console.error("Assistant failed", err);
+    const reason = err instanceof Error ? err.message : String(err);
+    return fail(`The assistant failed (${reason.slice(0, 200)})`, 500);
+  }
+}
+
+async function answer(request: Request) {
   // Only signed-in users may spend the API key.
   const supabase = await createSupabaseServerClient();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
@@ -63,15 +74,25 @@ export async function POST(request: Request) {
 
   let status = 0;
   let detail = "no response";
+  // Answer before the platform's own time limit cuts the request off.
+  const deadline = Date.now() + 50_000;
   for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left < 5_000) break;
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body,
+        signal: AbortSignal.timeout(Math.min(left, 25_000)),
       }
-    ).catch(() => null);
+    ).catch((err: Error) => {
+      status = 0;
+      detail = `${model}: ${err.name === "TimeoutError" ? "timed out" : err.message}`;
+      console.error("Gemini request failed", detail);
+      return null;
+    });
     if (!res) continue;
     if (res.ok) {
       const json = await res.json();

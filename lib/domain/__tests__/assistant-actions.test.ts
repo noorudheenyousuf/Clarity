@@ -13,6 +13,7 @@ const data = {
 
 describe("assistant actions", () => {
   const { text, refs } = buildContext(data);
+  const said = { today: "2026-12-30", message: "delete it" };
 
   it("gives every item a short reference", () => {
     expect(text).toContain("t1: dictionary (2026-12-30)");
@@ -28,7 +29,8 @@ describe("assistant actions", () => {
         { type: "forget", ref: "p1" },
       ],
       refs,
-      (d) => d
+      (d) => d,
+      said
     );
     expect(actions.map((a) => [a.type, a.id])).toEqual([
       ["update_task", "task-1"],
@@ -48,8 +50,37 @@ describe("assistant actions", () => {
           { type: "add_task", title: " " },
         ],
         refs,
-        (d) => d
+        (d) => d,
+        said
       )
     ).toEqual([]);
+  });
+
+  it("deletes and renames only when the user says so", () => {
+    expect(
+      resolveActions(
+        [
+          { type: "delete_task", ref: "t1" },
+          { type: "update_task", ref: "t1", title: "other" },
+        ],
+        refs,
+        (d) => d,
+        { ...said, message: "അത് മാറ്റൂ" }
+      )
+    ).toEqual([]);
+  });
+
+  it("swaps with something already listed, even if none is named", () => {
+    const [swap] = resolveActions(
+      [{ type: "swap_task", ref: "t1", with: "x9" }],
+      refs,
+      (d) => d,
+      said
+    );
+    expect([swap!.id, swap!.withId, swap!.withKind]).toEqual([
+      "task-1",
+      "top-1",
+      "topic",
+    ]);
   });
 });

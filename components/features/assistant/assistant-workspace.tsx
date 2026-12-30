@@ -203,7 +203,10 @@ export function AssistantWorkspace() {
           id: crypto.randomUUID(),
           role: "assistant",
           text: data.reply,
-          actions: resolveActions(data.actions, refs, shortDate),
+          actions: resolveActions(data.actions, refs, shortDate, {
+            today: todayStr,
+            message,
+          }),
         },
       ]);
     } catch (err) {

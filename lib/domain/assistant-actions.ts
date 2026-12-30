@@ -4,6 +4,7 @@ export const ACTION_TYPES = [
   "update_task",
   "complete_task",
   "delete_task",
+  "swap_task",
   "add_goal",
   "add_topic",
   "complete_topic",
@@ -20,6 +21,8 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 export interface RawAction {
   type: ActionType;
   ref?: string;
+  /** swap_task: the task or topic to bring into today. */
+  with?: string;
   title?: string;
   /** YYYY-MM-DD, or "none" to clear the date. */
   date?: string;
@@ -34,6 +37,9 @@ export interface Action {
   /** null clears the date; undefined leaves it alone. */
   date?: string | null;
   topics?: string[];
+  /** swap_task: what comes into today. */
+  withId?: string;
+  withKind?: "task" | "topic";
   /** The line shown to the user before they agree. */
   label: string;
 }
@@ -41,6 +47,8 @@ export interface Action {
 export interface Item {
   id: string;
   title: string;
+  /** YYYY-MM-DD; only tasks have one. */
+  date?: string | null;
 }
 
 export interface AssistantData {
@@ -101,6 +109,7 @@ export function buildContext(data: AssistantData) {
 /** Which kind of reference each action needs. */
 const NEEDS: Partial<Record<ActionType, string>> = {
   update_task: "t",
+  swap_task: "t",
   complete_task: "t",
   delete_task: "t",
   add_topic: "g",
@@ -112,19 +121,48 @@ const NEEDS: Partial<Record<ActionType, string>> = {
 
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
+// Deleting and renaming need the user's own word for it.
+const DELETE_WORDS = /delet|remove|ഡില|കളഞ്ഞ|കളയ|മായ്/i;
+const RENAME_WORDS = /name|spelling|പേര|തിരുത്ത/i;
+
+/** What can take a task's place: the model's pick, else another day's task or a topic. */
+function replacement(
+  out: Item,
+  pick: string | undefined,
+  refs: ReadonlyMap<string, Item>,
+  today: string
+): [string, Item] | undefined {
+  const usable = ([key, item]: [string, Item]) =>
+    (key.startsWith("t") || key.startsWith("m")) &&
+    item.id !== out.id &&
+    item.title !== out.title &&
+    !(item.date && item.date <= today);
+  const all = [...refs].filter(usable);
+  return (
+    all.find(([key]) => key === pick) ??
+    all.find(([key]) => key.startsWith("t")) ??
+    all[0]
+  );
+}
+
 /** Turns model output into actions on real items, dropping anything unclear. */
 export function resolveActions(
   raw: RawAction[],
   refs: ReadonlyMap<string, Item>,
-  formatDate: (date: string) => string
+  formatDate: (date: string) => string,
+  { today, message }: { today: string; message: string }
 ): Action[] {
   return raw.slice(0, 8).flatMap((a): Action[] => {
     const prefix = NEEDS[a.type];
     const item =
       prefix && a.ref?.startsWith(prefix) ? refs.get(a.ref) : undefined;
     if (prefix && !item) return [];
+    if (a.type === "delete_task" && !DELETE_WORDS.test(message)) return [];
 
-    const title = a.title?.trim().slice(0, 200) || undefined;
+    let title = a.title?.trim().slice(0, 200) || undefined;
+    if (a.type === "update_task" && !RENAME_WORDS.test(message)) {
+      title = undefined;
+    }
     const date =
       a.date === "none" ? null : a.date && isDate(a.date) ? a.date : undefined;
     const when = date ? ` · ${formatDate(date)}` : "";
@@ -146,6 +184,15 @@ export function resolveActions(
         return action(`${item!.title} → ${changes.join(", ")}`, {
           title,
           date,
+        });
+      }
+      case "swap_task": {
+        const found = replacement(item!, a.with, refs, today);
+        if (!found) return [];
+        const [key, next] = found;
+        return action(`Today: ${next.title} · Tomorrow: ${item!.title}`, {
+          withId: next.id,
+          withKind: key.startsWith("m") ? "topic" : "task",
         });
       }
       case "complete_task":

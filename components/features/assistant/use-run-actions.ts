@@ -1,6 +1,7 @@
 "use client";
 
 import type { Action } from "@/lib/domain/assistant-actions";
+import { addDaysToDateString } from "@/lib/domain/dates";
 import { applyGoalOrder } from "@/lib/domain/goal-order";
 import { useClarity } from "@/components/features/clarity-provider";
 
@@ -33,6 +34,32 @@ export function useRunActions() {
           // A time without a day means nothing.
           ...(a.date === null ? { scheduled_time: null } : {}),
         });
+      case "swap_task": {
+        if (!task) throw missing();
+        const today = clarity.todayStr;
+        if (a.withKind === "task") {
+          await clarity.updateTask(a.withId!, { scheduled_date: today });
+        } else {
+          const topic = clarity.milestones.find((m) => m.id === a.withId);
+          if (!topic) throw missing();
+          const existing = clarity.tasks.find(
+            (t) => t.milestone_id === topic.id && t.status === "pending"
+          );
+          if (existing) {
+            await clarity.updateTask(existing.id, { scheduled_date: today });
+          } else {
+            await clarity.createTask({
+              title: topic.title,
+              scheduled_date: today,
+              goal_id: topic.goal_id,
+              milestone_id: topic.id,
+              priority: "medium",
+            });
+          }
+        }
+        const tomorrow = addDaysToDateString(today, 1);
+        return clarity.updateTask(task.id, { scheduled_date: tomorrow });
+      }
       case "complete_task":
         if (!task) throw missing();
         if (task.status === "completed") return;

@@ -3,25 +3,26 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-page: #f4f7fb;
+  --bg-page: #f5f6fa;
   --bg-card: #ffffff;
   --bg-surface: #e6f0fc;
-  --bg-subtle: #f4f7fb;
-  --text-primary: #1e293b;
-  --text-secondary: #64748b;
-  --border-color: #e2e8f0;
-  --primary: #3b6eb0;
-  --primary-dark: #25497f;
+  --bg-subtle: #f5f6fa;
+  --text-primary: #141b2d;
+  --text-secondary: #6b7489;
+  --border-color: #e7eaf2;
+  --primary: #2f5fd0;
+  --primary-dark: #172554;
   --primary-foreground: #ffffff;
-  --accent: #25497f;
+  --accent: #172554;
   --accent-foreground: #ffffff;
   --danger: #c0392b;
   --danger-foreground: #ffffff;
-  --success: #2e9e6b;
-  --warning: #e08a1e;
-  --focus-ring: #25497f;
-  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
-    0 8px 20px rgba(15, 23, 42, 0.09);
+  --success: #22a06b;
+  --warning: #e58a1f;
+  --focus-ring: #2f5fd0;
+  --card-shadow: 0 1px 2px rgba(20, 27, 45, 0.04),
+    0 8px 24px rgba(20, 27, 45, 0.06);
+  --check: #cbd2e1;
   --header-shadow: 0 6px 16px rgba(37, 73, 127, 0.28);
 }
 
@@ -45,6 +46,7 @@
   --focus-ring: #4f83c9;
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3),
     0 8px 20px rgba(0, 0, 0, 0.3);
+  --check: #475569;
   --header-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
@@ -64,6 +66,7 @@
   --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-check: var(--check);
 
   --font-sans: var(--font-inter), var(--font-noto-malayalam), var(--font-noto-arabic),
     ui-sans-serif, system-ui, sans-serif;
@@ -93,58 +96,29 @@ body {
   outline-offset: 2px;
 }
 
-.focus-header-gradient {
-  background: linear-gradient(160deg, var(--primary), var(--primary-dark));
-  box-shadow: var(--header-shadow);
-}
-
 .focus-card {
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 20px;
+  border-radius: 22px;
   box-shadow: var(--card-shadow);
 }
 
-/* Liquid progress bar sheen (from focus-goals-sheet.html) */
-.liq-bar {
-  position: relative;
-  overflow: hidden;
-  border-radius: 999px;
-  transition: width 0.5s ease, background-color 0.3s ease;
-}
-
-.liq-bar::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 2px;
-  height: 3px;
-  margin: 0 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-.liq-bar::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 60%;
-  left: -60%;
-  background: linear-gradient(
-    100deg,
-    transparent,
-    rgba(255, 255, 255, 0.45),
-    transparent
+.hero-card {
+  border-radius: 28px;
+  background: radial-gradient(
+    120% 140% at 100% 0,
+    #5b8cff 0,
+    #2f5fd0 35%,
+    #172554 100%
   );
-  animation: liq-sweep 2.6s ease-in-out infinite;
+  box-shadow: 0 14px 30px rgba(30, 58, 138, 0.25);
 }
 
-@keyframes liq-sweep {
-  to {
-    left: 110%;
-  }
+/* Placeholder for the contenteditable text fields */
+.plain-input:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-secondary);
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 @keyframes sheet-slide-up {
@@ -163,13 +137,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liq-bar::after {
-    animation: none;
-    display: none;
-  }
-  .liq-bar,
   .animate-sheet-up {
-    transition: none;
     animation: none;
   }
 }

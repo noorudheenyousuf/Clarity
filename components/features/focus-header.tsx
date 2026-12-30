@@ -3,122 +3,98 @@
 import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, LogOut, User } from "lucide-react";
-import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
-import {
-  HeaderSunThemeToggle,
-  ThemeToggle,
-} from "@/components/features/theme-toggle";
+import { ThemeToggle } from "@/components/features/theme-toggle";
 
 interface FocusHeaderProps {
   title: string;
-  subtitle?: string;
+  eyebrow?: string;
   backHref?: string;
-  tallBottom?: boolean;
 }
 
-/**
- * Shared curved gradient blue header matching the Focus HTML reference screens.
- */
-export function FocusHeader({
-  title,
-  subtitle,
-  backHref,
-  tallBottom = false,
-}: FocusHeaderProps) {
+/** Shared page header: small eyebrow line, large title, profile button. */
+export function FocusHeader({ title, eyebrow, backHref }: FocusHeaderProps) {
   const { userEmail, userName } = useClarity();
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const initial = (userName || userEmail || "").trim().charAt(0).toUpperCase();
 
   return (
-    <header
-      className={cn(
-        "focus-header-gradient sticky top-0 z-30 rounded-none px-5 text-white md:static md:rounded-2xl md:px-6",
-        tallBottom
-          ? "pt-[calc(1.25rem+env(safe-area-inset-top))] pb-12 md:py-6"
-          : "pt-[calc(1.25rem+env(safe-area-inset-top))] pb-6 md:py-5"
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          {backHref && (
-            <Link
-              href={backHref}
-              aria-label="Back"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/35 bg-white/15 text-white transition-colors hover:bg-white/25"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
+    <header className="flex items-start justify-between gap-3 px-5 pt-[calc(1.4rem+env(safe-area-inset-top))] md:px-0 md:pt-2">
+      <div className="flex min-w-0 items-center gap-3">
+        {backHref && (
+          <Link
+            href={backHref}
+            aria-label="Back"
+            className="focus-card inline-flex h-11 w-11 shrink-0 items-center justify-center"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+        )}
+        <div className="min-w-0">
+          {eyebrow && (
+            <p className="truncate text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+              {eyebrow}
+            </p>
           )}
-          <div>
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight text-white md:text-[26px]">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="mt-0.5 text-[13px] text-[#D3E2F6] md:text-sm">
-                {subtitle}
+          <h1 className="mt-1 text-[28px] leading-tight font-bold tracking-tight break-words md:text-3xl">
+            {title}
+          </h1>
+        </div>
+      </div>
+
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-label="Profile options"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-card text-base font-bold text-primary shadow-[var(--card-shadow)]"
+        >
+          {initial || <User className="h-5 w-5" />}
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            className="focus-card absolute right-0 z-50 mt-2 w-64 p-2"
+          >
+            <div className="border-b border-border px-3 py-2">
+              <p className="truncate text-sm font-medium">
+                {userName || "Focus User"}
               </p>
-            )}
-          </div>
-        </div>
+              <p className="truncate text-xs text-muted-foreground">
+                {userEmail || "Not signed in"}
+              </p>
+            </div>
 
-        <div className="flex items-center gap-2">
-          <HeaderSunThemeToggle variant="onPrimary" />
+            <div className="px-1 pt-2 pb-1">
+              <ThemeToggle />
+            </div>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label="Profile options"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/35 bg-white/15 text-white transition-colors hover:bg-white/25"
-            >
-              <User className="h-5 w-5" />
-            </button>
-
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-border bg-card p-2 text-foreground shadow-lg"
+            {userEmail ? (
+              <form action="/auth/signout" method="post" className="mt-1">
+                <button
+                  type="submit"
+                  role="menuitem"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-surface"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign out</span>
+                </button>
+              </form>
+            ) : (
+              <Link
+                href="/login"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-primary hover:bg-surface"
               >
-                <div className="border-b border-border px-3 py-2">
-                  <p className="truncate text-sm font-medium">
-                    {userName || "Focus User"}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {userEmail || "Not signed in"}
-                  </p>
-                </div>
-
-                <div className="px-1 pt-2 pb-1">
-                  <ThemeToggle />
-                </div>
-
-                {userEmail ? (
-                  <form action="/auth/signout" method="post" className="mt-1">
-                    <button
-                      type="submit"
-                      role="menuitem"
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-surface"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>Sign out</span>
-                    </button>
-                  </form>
-                ) : (
-                  <Link
-                    href="/login"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-primary hover:bg-surface"
-                  >
-                    <span>Sign in</span>
-                  </Link>
-                )}
-              </div>
+                <span>Sign in</span>
+              </Link>
             )}
           </div>
-        </div>
+        )}
       </div>
     </header>
   );

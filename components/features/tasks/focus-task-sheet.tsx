@@ -12,6 +12,7 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { Task } from "@/types";
 
 interface FocusTaskSheetProps {
@@ -121,20 +122,18 @@ export function FocusTaskSheet({
         )}
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="focus-task-title"
-            className="block text-[13px] font-medium text-muted-foreground"
-          >
+          <span className="block text-[13px] font-medium text-muted-foreground">
             Title
-          </label>
-          <Input
+          </span>
+          <PlainTextInput
             id="focus-task-title"
+            aria-label="Title"
             autoFocus
             placeholder="What needs doing?"
+            maxLength={200}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="h-12 rounded-2xl text-base font-medium"
-            required
+            onChange={setTitle}
+            className="rounded-2xl border border-border bg-card px-3.5 py-3 text-base font-medium focus:border-primary"
           />
         </div>
 
@@ -216,7 +215,7 @@ export function FocusTaskSheet({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 pt-1">
+        <div className="sticky bottom-0 flex items-center gap-2.5 bg-card pt-2 pb-1">
           {isEditing && (
             <Button
               type="button"

@@ -3,302 +3,203 @@
 import * as React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { useTheme } from "next-themes";
 import {
   CalendarCheck2,
-  Check,
   ChevronRight,
-  Clock,
   Plus,
-  Sunrise,
+  Shuffle,
+  Sparkles,
 } from "lucide-react";
-import { getCardColorSpec } from "@/lib/domain/card-colors";
 import { getGreeting } from "@/lib/domain/dates";
 import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
-import { cn } from "@/lib/utils/cn";
+import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
+import { useGoalPicks } from "@/components/features/home/use-goal-picks";
+import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
-import { BidiText } from "@/components/ui/bidi-text";
 import type { Task } from "@/types";
 
 function formatLongDate(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y || !m || !d) return dateStr;
-  return format(new Date(y, m - 1, d), "EEEE, d MMMM yyyy");
+  return format(new Date(y, m - 1, d), "EEEE, d MMMM");
 }
 
-function formatTimeDisplay(timeStr: string | null): string {
-  if (!timeStr) return "Anytime";
-  const [hhRaw, mmRaw] = timeStr.split(":");
-  const hh = Number(hhRaw);
-  const mm = Number(mmRaw);
-  if (Number.isNaN(hh) || Number.isNaN(mm)) return timeStr;
-  const suffix = hh >= 12 ? "PM" : "AM";
-  const h12 = hh % 12 === 0 ? 12 : hh % 12;
-  return `${h12}:${String(mm).padStart(2, "0")} ${suffix}`;
-}
+const count = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 
 export function HomeDashboard() {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-
-  const {
-    loading,
-    error,
-    userName,
-    profile,
-    tasks,
-    cardColors,
-    todayStr,
-    toggleTaskComplete,
-  } = useClarity();
+  const { loading, error, userName, profile, tasks, todayStr } = useClarity();
+  const picks = useGoalPicks();
 
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
 
-  const todayTasks = React.useMemo(
-    () => filterTasksByView(tasks, "today", todayStr),
-    [tasks, todayStr]
-  );
+  const todayTasks = filterTasksByView(tasks, "today", todayStr);
+  const tomorrowTasks = filterTasksByView(tasks, "tomorrow", todayStr);
+  const progress = getTodayProgress(tasks, todayStr);
+  const left = progress.total - progress.completed;
 
-  const tomorrowTasks = React.useMemo(
-    () => filterTasksByView(tasks, "tomorrow", todayStr),
-    [tasks, todayStr]
-  );
+  const name = profile?.full_name?.trim() || userName?.trim() || "";
+  const greeting = `${getGreeting()}${name ? `, ${name}` : ""}`;
 
-  const progress = React.useMemo(
-    () => getTodayProgress(tasks, todayStr),
-    [tasks, todayStr]
-  );
-
-  const displayName =
-    profile?.full_name?.trim() || userName?.trim() || "";
-  const greeting = `${getGreeting()}${displayName ? `, ${displayName}` : ""}`;
-
-  function openNewTask() {
-    setSelectedTask(null);
-    setSheetOpen(true);
+  let headline = "A clear day";
+  let detail = "Add one thing you want to get done.";
+  if (picks.pickedCount > 0 && progress.completed === 0) {
+    headline = `${picks.pickedCount} ${picks.pickedCount === 1 ? "pick" : "picks"} for today`;
+    detail = "Nothing was planned, so here are the next steps from your goals.";
+  } else if (progress.total > 0 && left === 0) {
+    headline = "All done";
+    detail = "Everything for today is finished.";
+  } else if (progress.total > 0) {
+    headline = `${count(left)} to go`;
+    detail =
+      progress.completed > 0
+        ? `${progress.completed} done, keep going.`
+        : "Start with the easiest one.";
   }
 
-  function openEditTask(task: Task) {
+  function openTask(task: Task | null) {
     setSelectedTask(task);
     setSheetOpen(true);
   }
-
-  function renderTaskCard(task: Task) {
-    const done = task.status === "completed";
-    const colorSpec = getCardColorSpec(cardColors[task.id]);
-    const tint = isDark ? colorSpec.tintDark : colorSpec.tintLight;
-    const border = isDark ? colorSpec.borderDark : colorSpec.borderLight;
-
-    return (
-      <div
-        key={task.id}
-        role="button"
-        tabIndex={0}
-        onClick={() => openEditTask(task)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openEditTask(task);
-          }
-        }}
-        style={{ backgroundColor: tint, borderColor: border }}
-        className="focus-card flex w-full min-w-0 cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-transform active:scale-[0.985]"
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void toggleTaskComplete(task);
-          }}
-          aria-label={
-            done ? `Mark "${task.title}" pending` : `Mark "${task.title}" done`
-          }
-          aria-pressed={done}
-          className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-            done
-              ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
-              : "border-[#B6C4D8] bg-card text-transparent hover:border-primary"
-          )}
-        >
-          <Check className="h-4 w-4" />
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <BidiText
-            as="p"
-            text={task.title}
-            className={cn(
-              "truncate text-[15px] font-semibold",
-              done && "text-muted-foreground line-through"
-            )}
-          />
-          <span className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" />
-            {formatTimeDisplay(task.scheduled_time)}
-          </span>
-        </div>
-      </div>
-    );
-  }
+  useAddAction(() => openTask(null));
 
   return (
-    <div className="w-full min-w-0 overflow-x-hidden">
-      <FocusHeader
-        title="Focus"
-        subtitle="Clarity over brain fog"
-        tallBottom
-      />
+    <div className="w-full min-w-0">
+      <FocusHeader title={greeting} eyebrow={formatLongDate(todayStr)} />
 
-      {/* Overlapping Theme-Matched Greeting Card */}
-      <div
-        style={{
-          background: "linear-gradient(135deg, #25548A, #1A3D68)",
-          borderColor: "#4D84C4",
-          boxShadow:
-            "0 1px 2px rgba(15,23,42,0.18), 0 12px 28px rgba(26,61,104,0.34)",
-        }}
-        className="relative z-30 mx-4 -mt-7 flex items-center justify-between gap-4 rounded-[18px] border px-4 py-3.5 text-white md:z-10 md:mx-0 md:mt-5 md:px-6 md:py-5"
-      >
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-[#D3E2F6] md:text-sm">
-            {formatLongDate(todayStr)}
-          </p>
-          <h2 className="mt-0.5 truncate text-[17px] font-semibold text-white md:text-xl">
-            {greeting}
-          </h2>
+      <div className="px-5 pt-5 pb-4 md:px-0">
+        <div className="hero-card flex items-center justify-between gap-4 p-5 text-white">
+          <div className="min-w-0">
+            <p className="text-[19px] font-bold tracking-tight">{headline}</p>
+            <p className="mt-1 text-[13px] text-[#C7D6FF]">{detail}</p>
+          </div>
+          <div
+            role="img"
+            aria-label={`${progress.completed} of ${progress.total} tasks done today`}
+            style={{
+              background: `conic-gradient(#fff ${progress.percentage}%, rgba(255,255,255,0.2) 0)`,
+            }}
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full"
+          >
+            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#1F3A8A] text-sm font-bold">
+              {progress.completed}/{progress.total}
+            </span>
+          </div>
         </div>
 
-        <div
-          role="img"
-          aria-label={`${progress.percentage} percent of today's tasks done`}
-          style={{
-            background: `conic-gradient(#FFFFFF ${progress.percentage}%, rgba(255,255,255,0.28) 0)`,
-          }}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
-        >
-          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#1D4470] text-xs font-semibold text-white">
-            {progress.percentage}%
-          </span>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="min-w-0 px-4 pt-6 pb-4 md:px-0 md:pt-7">
         {loading ? (
-          <div className="focus-card py-10 text-center text-sm text-muted-foreground">
+          <div className="focus-card mt-6 py-10 text-center text-sm text-muted-foreground">
             Loading your day...
           </div>
         ) : error ? (
-          <div className="focus-card py-8 text-center text-sm text-danger">
+          <div className="focus-card mt-6 py-8 text-center text-sm text-danger">
             {error}
           </div>
         ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
-            {/* TODAY Section */}
+          <div className="mt-6 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
             <section aria-labelledby="today-heading" className="min-w-0">
               <div className="mb-3 flex items-center justify-between">
-                <h3
-                  id="today-heading"
-                  className="flex items-center gap-2 text-[17px] font-semibold md:text-lg"
-                >
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#3B6EB0]" />
-                  <span>Today</span>
-                </h3>
-                <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  {todayTasks.length}{" "}
-                  {todayTasks.length === 1 ? "task" : "tasks"}
+                <h2 id="today-heading" className="text-[17px] font-bold">
+                  Today
+                </h2>
+                <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+                  {picks.pickedCount > 0 ? (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      From your goals
+                    </>
+                  ) : (
+                    count(todayTasks.length)
+                  )}
                 </span>
               </div>
+
+              {picks.failed && (
+                <p role="alert" className="mb-3 text-sm text-danger">
+                  Could not add tasks from your goals. Please reload to try again.
+                </p>
+              )}
 
               {todayTasks.length === 0 ? (
-                <div className="focus-card border-[#BFD6F3] bg-gradient-to-b from-card to-surface px-4 py-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_rgba(37,73,127,0.16)] dark:border-border">
-                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#D6E6FA] text-[#25497F] dark:bg-surface dark:text-primary">
-                    <CalendarCheck2 className="h-6 w-6" />
-                  </div>
-                  <h4 className="text-base font-semibold">Plan your day</h4>
-                  <p className="mt-0.5 mb-3.5 text-sm text-muted-foreground">
-                    Nothing scheduled for today yet.
+                <div className="focus-card px-4 py-7 text-center">
+                  <CalendarCheck2 className="mx-auto mb-2 h-7 w-7 text-primary" />
+                  <p className="text-sm text-muted-foreground">
+                    {picks.busy ? (
+                      "Picking from your goals..."
+                    ) : (
+                      <>
+                        Nothing for today. Add a task, or add topics to your{" "}
+                        <Link href="/goals" className="font-semibold text-primary">
+                          goals
+                        </Link>
+                        .
+                      </>
+                    )}
                   </p>
+                </div>
+              ) : (
+                <div className="grid gap-2.5">
+                  {todayTasks.map((task) => (
+                    <TaskRow key={task.id} task={task} onOpen={openTask} />
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-3 flex gap-2.5">
+                {picks.canSwap && (
                   <button
                     type="button"
-                    onClick={openNewTask}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-white shadow-[0_4px_10px_rgba(59,110,176,0.4)] transition-transform active:scale-95"
+                    disabled={picks.busy}
+                    onClick={picks.swap}
+                    className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-2 text-sm font-semibold text-primary disabled:opacity-50"
                   >
-                    <Plus className="h-4 w-4" />
-                    Add task
+                    <Shuffle className="h-4 w-4" />
+                    Other picks
                   </button>
-                </div>
-              ) : (
-                <div className="grid gap-2.5">
-                  {todayTasks.map((task) => renderTaskCard(task))}
-                </div>
-              )}
-            </section>
-
-            {/* TOMORROW Section */}
-            <section aria-labelledby="tomorrow-heading" className="min-w-0">
-              <div className="mb-3 flex items-center justify-between">
-                <h3
-                  id="tomorrow-heading"
-                  className="flex items-center gap-2 text-[17px] font-semibold md:text-lg"
+                )}
+                <button
+                  type="button"
+                  onClick={() => openTask(null)}
+                  className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-2 text-sm font-semibold text-primary"
                 >
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#E08A1E]" />
-                  <span>Tomorrow</span>
-                </h3>
-                <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  {tomorrowTasks.length}{" "}
-                  {tomorrowTasks.length === 1 ? "task" : "tasks"}
-                </span>
+                  <Plus className="h-4 w-4" />
+                  My own task
+                </button>
               </div>
-
-              {tomorrowTasks.length === 0 ? (
-                <div className="focus-card flex items-center gap-3 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#FDF0DC] text-[#A8620F]">
-                    <Sunrise className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-[15px] font-semibold">
-                      A clear day ahead
-                    </p>
-                    <p className="text-[13px] text-muted-foreground">
-                      Add something to get a head start.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid gap-2.5">
-                  {tomorrowTasks.map((task) => renderTaskCard(task))}
-                </div>
-              )}
             </section>
+
+            {tomorrowTasks.length > 0 && (
+              <section aria-labelledby="tomorrow-heading" className="min-w-0">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 id="tomorrow-heading" className="text-[17px] font-bold">
+                    Tomorrow
+                  </h2>
+                  <span className="text-[12.5px] font-semibold text-muted-foreground">
+                    {count(tomorrowTasks.length)}
+                  </span>
+                </div>
+                <div className="grid gap-2.5">
+                  {tomorrowTasks.map((task) => (
+                    <TaskRow key={task.id} task={task} onOpen={openTask} />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
-        <div className="mt-6 text-center">
+        <div className="mt-5 text-center">
           <Link
             href="/tasks"
-            prefetch={true}
-            className="inline-flex min-h-[44px] items-center gap-1 text-[15px] font-semibold text-primary hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary"
           >
-            <span>View all tasks</span>
+            View all tasks
             <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
-
-      {/* Floating "+" Add Task Button */}
-      <button
-        type="button"
-        onClick={openNewTask}
-        aria-label="Add task"
-        className="fixed right-4 bottom-24 z-30 flex h-[54px] w-[54px] items-center justify-center rounded-[18px] bg-primary text-white shadow-[0_8px_18px_rgba(59,110,176,0.5)] transition-transform hover:opacity-95 active:scale-95 md:right-8 md:bottom-8"
-      >
-        <Plus className="h-7 w-7" />
-      </button>
 
       <FocusTaskSheet
         open={sheetOpen}

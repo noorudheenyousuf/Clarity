@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { Goal } from "@/types";
 
 interface DraftMilestone {
@@ -210,64 +211,37 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
 
         {/* 1. Goal Title */}
         <div>
-          <label
-            htmlFor="focus-goal-title"
-            className="mb-2 block text-[13px] font-medium text-muted-foreground"
-          >
+          <span className="mb-2 block text-[13px] font-medium text-muted-foreground">
             Goal title
-          </label>
-          <input
+          </span>
+          <PlainTextInput
             id="focus-goal-title"
+            aria-label="Goal title"
             autoFocus
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={setTitle}
             placeholder="e.g. Memorise Juz Amma"
             maxLength={120}
-            dir="auto"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            data-form-type="other"
-            className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold text-foreground outline-none focus:border-primary"
+            className="w-full rounded-2xl border-[1.5px] border-border bg-card px-3.5 py-3 text-lg font-semibold focus:border-primary"
           />
         </div>
 
         {/* 2. Topics */}
         <div>
-          <label
-            htmlFor="focus-milestone-input"
-            className="mb-2 block text-[13px] font-medium text-muted-foreground"
-          >
+          <span className="mb-2 block text-[13px] font-medium text-muted-foreground">
             Topics
-          </label>
+          </span>
 
           <div className="flex items-center gap-2 border-b-2 border-border pb-1 focus-within:border-primary">
-            <input
+            <PlainTextInput
               id="focus-milestone-input"
+              aria-label="New topic"
               value={newMilestoneText}
-              onChange={(e) => setNewMilestoneText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addDraftMilestone();
-                }
-              }}
+              onChange={setNewMilestoneText}
+              onEnter={addDraftMilestone}
               placeholder="Add a topic…"
-              dir="auto"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              data-lpignore="true"
-              data-1p-ignore="true"
-              data-bwignore="true"
-              data-form-type="other"
               maxLength={120}
-              className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base text-foreground outline-none"
+              className="flex-1 px-1 py-2 text-base"
             />
             <button
               type="button"
@@ -301,26 +275,19 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
                     )}
                   />
 
-                  <input
+                  <PlainTextInput
                     value={item.title}
-                    onChange={(e) =>
+                    onChange={(value) =>
                       setDrafts((prev) =>
                         prev.map((d, i) =>
-                          i === idx ? { ...d, title: e.target.value } : d
+                          i === idx ? { ...d, title: value } : d
                         )
                       )
                     }
-                    dir="auto"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-bwignore="true"
-                    data-form-type="other"
+                    onEnter={() => (document.activeElement as HTMLElement).blur()}
                     aria-label="Topic title"
-                    className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-1.5 text-[15px] text-foreground outline-none focus:bg-subtle"
+                    maxLength={120}
+                    className="flex-1 rounded-lg px-1.5 py-1.5 text-[15px] focus:bg-subtle"
                   />
 
                   <button
@@ -399,7 +366,7 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
         </div>
 
         {/* 4. Save changes */}
-        <div className="flex items-center gap-2.5 border-t border-border pt-4">
+        <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-border bg-card pt-3 pb-1">
           {isEditing && (
             <Button
               type="button"

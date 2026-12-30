@@ -98,7 +98,7 @@ export function TasksWorkspace() {
 
   return (
     <div>
-      <FocusHeader title="All tasks" subtitle={totalLabel} backHref="/" />
+      <FocusHeader title="All tasks" eyebrow={totalLabel} backHref="/" />
 
       <div className="space-y-6 px-4 pt-6 pb-8 md:px-0">
         {loading ? (

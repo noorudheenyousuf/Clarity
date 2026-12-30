@@ -2,14 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  CalendarCheck2,
   CalendarDays,
+  House,
   Lightbulb,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   Target,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -21,9 +22,10 @@ import {
   ClarityProvider,
   useClarity,
 } from "@/components/features/clarity-provider";
+import { AddActionContext } from "@/components/features/add-action";
 
 const PRIMARY_TABS = [
-  { href: "/", label: "Today", icon: CalendarCheck2 },
+  { href: "/", label: "Today", icon: House },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/planner", label: "Planner", icon: CalendarDays },
   { href: "/ideas", label: "Ideas", icon: Lightbulb },
@@ -46,6 +48,14 @@ function AppShellInner({ children }: AppShellProps) {
   const { userEmail, userName } = useClarity();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
 
+  const addRef = React.useRef<(() => void) | null>(null);
+  const router = useRouter();
+  // Pages without their own "+" action fall back to the Today screen.
+  const handleAdd = () => {
+    if (addRef.current) addRef.current();
+    else router.push("/");
+  };
+
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/" || pathname.startsWith("/tasks");
     return pathname.startsWith(href);
@@ -60,7 +70,7 @@ function AppShellInner({ children }: AppShellProps) {
           sidebarCollapsed ? "md:w-20" : "md:w-64"
         )}
       >
-        <div className="focus-header-gradient flex items-center justify-between gap-2 px-4 py-5 text-white">
+        <div className="flex items-center justify-between gap-2 bg-accent px-4 py-5 text-white">
           {!sidebarCollapsed && (
             <div className="min-w-0">
               <p className="truncate text-xl font-bold tracking-tight">Focus</p>
@@ -162,34 +172,54 @@ function AppShellInner({ children }: AppShellProps) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 pb-28 md:px-8 md:py-6 md:pb-12">
-          {children}
+        <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 pb-32 md:px-8 md:py-6 md:pb-24">
+          <AddActionContext.Provider value={addRef}>
+            {children}
+          </AddActionContext.Provider>
         </main>
       </div>
 
-      {/* Floating Mobile Bottom Pill Navigation (Today | Goals | Planner) */}
+      <button
+        type="button"
+        onClick={handleAdd}
+        aria-label="Add"
+        className="fixed right-8 bottom-8 z-30 hidden h-14 w-14 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] md:flex"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
+
+      {/* Floating mobile navigation with the add button in the middle */}
       <nav
         aria-label="Main"
-        className="fixed right-3 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-3 z-30 flex items-center justify-around rounded-[22px] border border-border bg-card p-2 shadow-[0_2px_4px_rgba(15,23,42,0.06),0_10px_24px_rgba(15,23,42,0.13)] md:hidden"
+        className="fixed right-4 bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-4 z-30 flex h-[70px] items-center justify-around rounded-[26px] bg-card px-1.5 shadow-[0_10px_30px_rgba(20,27,45,0.16)] md:hidden"
       >
-        {PRIMARY_TABS.map(({ href, label, icon: Icon }) => {
+        {PRIMARY_TABS.map(({ href, label, icon: Icon }, index) => {
           const active = isActive(href);
           return (
-            <Link
-              key={href}
-              href={href}
-              prefetch={true}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-w-[68px] flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-xs transition-transform active:scale-95",
-                active
-                  ? "bg-surface font-semibold text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+            <React.Fragment key={href}>
+              {index === 2 && (
+                <button
+                  type="button"
+                  onClick={handleAdd}
+                  aria-label="Add"
+                  className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] transition-transform active:scale-95"
+                >
+                  <Plus className="h-7 w-7" />
+                </button>
               )}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{label}</span>
-            </Link>
+              <Link
+                href={href}
+                prefetch={true}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold",
+                  active ? "text-primary" : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-[21px] w-[21px]" />
+                <span>{label}</span>
+              </Link>
+            </React.Fragment>
           );
         })}
       </nav>

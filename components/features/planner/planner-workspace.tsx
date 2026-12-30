@@ -2,16 +2,13 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-import { useTheme } from "next-themes";
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Plus,
-  Trash2,
 } from "lucide-react";
-import { getCardColorSpec } from "@/lib/domain/card-colors";
 import { formatDisplayDate } from "@/lib/domain/dates";
 import {
   getWeekDates,
@@ -19,8 +16,10 @@ import {
   navigatePlannerDate,
 } from "@/lib/domain/planner";
 import { cn } from "@/lib/utils/cn";
+import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
+import { TaskRow, formatTime, useTaskAccent } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
 import { BidiText } from "@/components/ui/bidi-text";
 import type { Task } from "@/types";
@@ -34,16 +33,9 @@ function parseDate(dateStr: string): Date {
 }
 
 export function PlannerWorkspace() {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-
-  const {
-    tasks,
-    cardColors,
-    todayStr,
-    toggleTaskComplete,
-    deleteTask,
-  } = useClarity();
+  const { tasks, todayStr, toggleTaskComplete } = useClarity();
+  const accentOf = useTaskAccent();
+  const [completedOpen, setCompletedOpen] = React.useState(false);
 
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
   const [showAllCompleted, setShowAllCompleted] = React.useState(false);
@@ -95,7 +87,19 @@ export function PlannerWorkspace() {
 
   const selectedDateObj = parseDate(selectedDate);
   const selectedDayTitle = format(selectedDateObj, "EEE, MMM d");
-  const selectedDayTasks = tasksByDate.get(selectedDate) ?? [];
+  const selectedDayTasks = [...(tasksByDate.get(selectedDate) ?? [])].sort(
+    (a, b) =>
+      (a.scheduled_time ?? "99").localeCompare(b.scheduled_time ?? "99")
+  );
+  const doneCount = selectedDayTasks.filter(
+    (t) => t.status === "completed"
+  ).length;
+
+  function openTask(task: Task | null) {
+    setEditingTask(task);
+    setTaskSheetOpen(true);
+  }
+  useAddAction(() => openTask(null));
 
   function handleWeekTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     weekSwipeStartX.current = e.touches[0]?.clientX ?? null;
@@ -115,276 +119,206 @@ export function PlannerWorkspace() {
   }
 
   return (
-    <div className="w-full min-w-0 overflow-x-hidden">
-      <FocusHeader title="Planner" subtitle="Plan your tasks" />
+    <div className="w-full min-w-0">
+      <FocusHeader
+        title="Planner"
+        eyebrow={format(selectedDateObj, "MMMM yyyy")}
+      />
 
-      <div className="space-y-5 px-4 pt-5 pb-8 md:px-0">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          {/* This Week + Selected Day */}
-          <section className="focus-card p-5 lg:col-span-7">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[15px] font-semibold">{weekLabel}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous week"
-                  onClick={() =>
-                    setSelectedDate((prev) =>
-                      navigatePlannerDate(prev, "week", "prev")
-                    )
-                  }
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-subtle"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(todayStr)}
-                  className="h-9 rounded-xl border border-border bg-card px-3 text-[13px] font-semibold text-foreground hover:bg-subtle"
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next week"
-                  onClick={() =>
-                    setSelectedDate((prev) =>
-                      navigatePlannerDate(prev, "week", "next")
-                    )
-                  }
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-subtle"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Swipeable 7-Day Strip */}
-            <div
-              onTouchStart={handleWeekTouchStart}
-              onTouchEnd={handleWeekTouchEnd}
-              className="grid touch-pan-y grid-cols-7 gap-1.5"
-            >
-              {weekDates.map((dStr) => {
-                const dt = parseDate(dStr);
-                const dayTasks = tasksByDate.get(dStr) ?? [];
-                const isToday = dStr === todayStr;
-                const isSel = dStr === selectedDate;
-
-                return (
-                  <button
-                    key={dStr}
-                    type="button"
-                    onClick={() => setSelectedDate(dStr)}
-                    className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-2xl border py-2 transition-colors",
-                      isSel
-                        ? "border-primary bg-surface ring-1 ring-primary"
-                        : "border-border bg-subtle hover:bg-card"
-                    )}
-                  >
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      {DAY_NAMES[dt.getDay()]}
-                    </span>
-                    <span
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-semibold",
-                        isToday ? "bg-accent text-white" : "text-foreground"
-                      )}
-                    >
-                      {dt.getDate()}
-                    </span>
-                    <span className="flex h-1.5 items-center gap-1">
-                      {dayTasks.slice(0, 3).map((t) => (
-                        <i
-                          key={t.id}
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            t.status === "completed"
-                              ? "bg-[#2E9E6B]"
-                              : "bg-warning"
-                          )}
-                        />
-                      ))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Selected Day Header */}
-            <div className="mt-5 flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-semibold">{selectedDayTitle}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {selectedDayTasks.length === 0
-                    ? "Nothing scheduled"
-                    : `${selectedDayTasks.length} ${
-                        selectedDayTasks.length === 1 ? "task" : "tasks"
-                      } scheduled`}
-                </p>
-              </div>
+      <div className="grid grid-cols-1 gap-6 px-5 pt-5 pb-4 md:px-0 lg:grid-cols-12 lg:items-start">
+        <section className="min-w-0 lg:col-span-7">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[13px] font-semibold text-muted-foreground">
+              {weekLabel}
+            </span>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setEditingTask(null);
-                  setTaskSheetOpen(true);
-                }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold text-white transition-transform active:scale-95"
+                aria-label="Previous week"
+                onClick={() =>
+                  setSelectedDate((prev) =>
+                    navigatePlannerDate(prev, "week", "prev")
+                  )
+                }
+                className="focus-card flex h-9 w-9 items-center justify-center"
               >
-                <Plus className="h-4 w-4" />
-                Add Task
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(todayStr)}
+                className="focus-card h-9 px-4 text-[13px] font-semibold"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-label="Next week"
+                onClick={() =>
+                  setSelectedDate((prev) =>
+                    navigatePlannerDate(prev, "week", "next")
+                  )
+                }
+                className="focus-card flex h-9 w-9 items-center justify-center"
+              >
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+          </div>
 
-            {/* Selected Day Tasks */}
-            <div className="mt-3 space-y-2.5">
-              {selectedDayTasks.length === 0 ? (
-                <p className="py-5 text-center text-sm text-muted-foreground">
-                  Tap &quot;Add Task&quot; to plan this day
-                </p>
-              ) : (
-                selectedDayTasks.map((task) => {
-                  const done = task.status === "completed";
-                  const colorSpec = getCardColorSpec(cardColors[task.id]);
-                  const tint = isDark
-                    ? colorSpec.tintDark
-                    : colorSpec.tintLight;
-                  const border = isDark
-                    ? colorSpec.borderDark
-                    : colorSpec.borderLight;
+          <div
+            onTouchStart={handleWeekTouchStart}
+            onTouchEnd={handleWeekTouchEnd}
+            className="grid touch-pan-y grid-cols-7 gap-1.5"
+          >
+            {weekDates.map((dStr) => {
+              const dt = parseDate(dStr);
+              const dayTasks = tasksByDate.get(dStr) ?? [];
+              const isToday = dStr === todayStr;
+              const isSel = dStr === selectedDate;
 
-                  return (
-                    <div
-                      key={task.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setEditingTask(task);
-                        setTaskSheetOpen(true);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setEditingTask(task);
-                          setTaskSheetOpen(true);
-                        }
-                      }}
-                      style={{ backgroundColor: tint, borderColor: border }}
-                      className="flex cursor-pointer items-center gap-3 rounded-[18px] border p-3 transition-transform active:scale-[0.985]"
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void toggleTaskComplete(task);
-                        }}
-                        aria-label={
-                          done
-                            ? `Mark "${task.title}" pending`
-                            : `Complete "${task.title}"`
-                        }
-                        className={cn(
-                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border-2 transition-colors",
-                          done
-                            ? "border-[#2E9E6B] bg-[#2E9E6B] text-white"
-                            : "border-border bg-subtle text-transparent"
-                        )}
-                      >
-                        <Check className="h-4 w-4" />
-                      </button>
-
-                      <BidiText
-                        text={task.title}
-                        className={cn(
-                          "min-w-0 flex-1 truncate text-[15px] font-medium",
-                          done && "text-muted-foreground line-through"
-                        )}
-                      />
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void deleteTask(task.id);
-                        }}
-                        aria-label={`Delete "${task.title}"`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-danger/10 hover:text-danger"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-
-          {/* Completed tasks Card */}
-          <section className="focus-card p-5 lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-lg font-semibold">
-                <CheckCircle2 className="h-5 w-5 text-[#2E9E6B]" />
-                <span>Completed tasks</span>
-              </h3>
-              <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {completedTasks.length}
-              </span>
-            </div>
-
-            {completedTasks.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No completed tasks yet
-              </p>
-            ) : (
-              <>
-                <div className="mt-3 space-y-2">
-                  {visibleCompletedTasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-subtle px-3.5 py-2.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => void toggleTaskComplete(task)}
-                        aria-label={`Restore "${task.title}" to pending`}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#2E9E6B] text-white"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <BidiText
-                          as="p"
-                          text={task.title}
-                          className="truncate text-sm font-medium text-muted-foreground line-through"
-                        />
-                        {task.completed_at && (
-                          <p className="text-[11px] text-muted-foreground">
-                            {formatDisplayDate(task.completed_at.slice(0, 10))}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {completedTasks.length > COMPLETED_INITIAL_COUNT && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCompleted((prev) => !prev)}
-                    className="mt-3 flex min-h-[40px] w-full items-center justify-center rounded-xl bg-surface text-xs font-semibold text-primary hover:opacity-90"
+              return (
+                <button
+                  key={dStr}
+                  type="button"
+                  aria-pressed={isSel}
+                  onClick={() => setSelectedDate(dStr)}
+                  className={cn(
+                    "flex h-[74px] flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-semibold",
+                    isSel
+                      ? "bg-accent text-white shadow-[0_10px_20px_rgba(23,37,84,0.25)]"
+                      : "bg-card text-muted-foreground"
+                  )}
+                >
+                  <span>{DAY_NAMES[dt.getDay()]}</span>
+                  <span
+                    className={cn(
+                      "text-[17px] font-bold",
+                      !isSel && (isToday ? "text-primary" : "text-foreground")
+                    )}
                   >
-                    {showAllCompleted
-                      ? "Show less"
-                      : `View more (${
-                          completedTasks.length - COMPLETED_INITIAL_COUNT
-                        })`}
-                  </button>
-                )}
-              </>
-            )}
-          </section>
-        </div>
+                    {dt.getDate()}
+                  </span>
+                  <span className="flex h-1.5 items-center gap-0.5">
+                    {dayTasks.slice(0, 3).map((t) => (
+                      <i
+                        key={t.id}
+                        className="h-[5px] w-[5px] rounded-full bg-[#8FA9F5]"
+                      />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-6 mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-bold">{selectedDayTitle}</h2>
+            <span className="text-[12.5px] font-semibold text-muted-foreground">
+              {selectedDayTasks.length === 0
+                ? "Nothing scheduled"
+                : `${doneCount} of ${selectedDayTasks.length} done`}
+            </span>
+          </div>
+
+          {selectedDayTasks.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => openTask(null)}
+              className="focus-card w-full py-7 text-sm text-muted-foreground"
+            >
+              Tap + to plan this day
+            </button>
+          ) : (
+            <div className="space-y-2.5">
+              {selectedDayTasks.map((task) => (
+                <div key={task.id} className="flex items-center gap-2.5">
+                  <span className="w-14 shrink-0 text-[11.5px] font-semibold text-muted-foreground">
+                    {task.scheduled_time
+                      ? formatTime(task.scheduled_time)
+                      : "Anytime"}
+                  </span>
+                  <TaskRow task={task} onOpen={openTask} edge />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="focus-card p-4 lg:col-span-5">
+          <button
+            type="button"
+            aria-expanded={completedOpen}
+            onClick={() => setCompletedOpen((prev) => !prev)}
+            className="flex w-full items-center gap-3 text-left"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-success/10 text-success">
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold">Completed</span>
+              <span className="block text-[12.5px] text-muted-foreground">
+                {completedTasks.length}{" "}
+                {completedTasks.length === 1 ? "task" : "tasks"}
+              </span>
+            </span>
+            <ChevronDown
+              className={cn(
+                "h-5 w-5 text-muted-foreground transition-transform",
+                completedOpen && "rotate-180"
+              )}
+            />
+          </button>
+
+          {completedOpen && completedTasks.length > 0 && (
+            <>
+              <div className="mt-3 space-y-2">
+                {visibleCompletedTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3 rounded-2xl bg-subtle px-3.5 py-2.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void toggleTaskComplete(task)}
+                      aria-label={`Restore "${task.title}" to pending`}
+                      style={{ backgroundColor: accentOf(task) }}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <BidiText
+                        as="p"
+                        text={task.title}
+                        className="truncate text-sm font-medium text-muted-foreground line-through"
+                      />
+                      {task.completed_at && (
+                        <p className="text-[11px] text-muted-foreground">
+                          {formatDisplayDate(task.completed_at.slice(0, 10))}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {completedTasks.length > COMPLETED_INITIAL_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCompleted((prev) => !prev)}
+                  className="mt-3 min-h-[40px] w-full rounded-xl bg-surface text-xs font-semibold text-primary"
+                >
+                  {showAllCompleted
+                    ? "Show less"
+                    : `View more (${
+                        completedTasks.length - COMPLETED_INITIAL_COUNT
+                      })`}
+                </button>
+              )}
+            </>
+          )}
+        </section>
       </div>
 
       {/* Add / Edit Task Sheet */}

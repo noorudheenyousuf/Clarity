@@ -193,7 +193,24 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     async (task: Task) => {
       const current = snapshotRef.current;
       if (!current) return;
-      commitSnapshot(await toggleTaskCompleteRecord(task, current));
+      const next = await toggleTaskCompleteRecord(task, current);
+      commitSnapshot(next);
+
+      // Keep the linked goal topic in step with its tasks.
+      const topic = next.milestones.find((m) => m.id === task.milestone_id);
+      if (!topic) return;
+      const completed = !next.tasks.some(
+        (t) =>
+          t.milestone_id === topic.id &&
+          !t.deleted_at &&
+          !t.archived_at &&
+          t.status === "pending"
+      );
+      if (topic.completed !== completed) {
+        commitSnapshot(
+          await updateMilestoneRecord(topic.id, { completed }, next)
+        );
+      }
     },
     [commitSnapshot]
   );
@@ -290,7 +307,23 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     async (milestone: Milestone) => {
       const current = snapshotRef.current;
       if (!current) return;
-      commitSnapshot(await toggleMilestoneCompleteRecord(milestone, current));
+      let next = await toggleMilestoneCompleteRecord(milestone, current);
+      commitSnapshot(next);
+
+      // Ticking a topic also finishes the task planned for it today.
+      if (milestone.completed) return;
+      const today = getTodayDateString(current.profile?.timezone ?? null);
+      for (const task of next.tasks) {
+        if (
+          task.milestone_id === milestone.id &&
+          !task.deleted_at &&
+          task.status === "pending" &&
+          task.scheduled_date === today
+        ) {
+          next = await toggleTaskCompleteRecord(task, next);
+          commitSnapshot(next);
+        }
+      }
     },
     [commitSnapshot]
   );

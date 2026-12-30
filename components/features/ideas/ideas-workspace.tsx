@@ -2,21 +2,31 @@
 
 import * as React from "react";
 import {
-  ArrowRightCircle,
-  Lightbulb,
+  ArrowUp,
+  ArrowUpRight,
   Loader2,
-  Plus,
   X,
 } from "lucide-react";
+import { formatDisplayDate } from "@/lib/domain/dates";
 import { inboxItemCreateSchema } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils/cn";
+import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
 import { BidiText } from "@/components/ui/bidi-text";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { InboxItem } from "@/types";
+
+const IDEA_TINTS = [
+  "bg-[#EEE9FF] dark:bg-[#28244A]",
+  "bg-[#E3F5EC] dark:bg-[#143126]",
+  "bg-[#FDF0DF] dark:bg-[#3A2812]",
+  "bg-[#FDE8ED] dark:bg-[#3A1C28]",
+  "bg-[#E6F0FF] dark:bg-[#1B2C4D]",
+];
 
 export function IdeasWorkspace() {
   const {
@@ -31,7 +41,7 @@ export function IdeasWorkspace() {
     createGoal,
   } = useClarity();
 
-  const [newSheetOpen, setNewSheetOpen] = React.useState(false);
+  const inputRef = React.useRef<HTMLDivElement>(null);
   const [ideaText, setIdeaText] = React.useState("");
   const [addingIdea, setAddingIdea] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -48,8 +58,14 @@ export function IdeasWorkspace() {
     [inboxItems]
   );
 
+  useAddAction(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    inputRef.current?.focus();
+  });
+
   async function handleAddIdea(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (addingIdea) return;
     setFormError(null);
     const parsed = inboxItemCreateSchema.safeParse({
       text: ideaText,
@@ -66,7 +82,6 @@ export function IdeasWorkspace() {
     try {
       await createInboxItem(parsed.data);
       setIdeaText("");
-      setNewSheetOpen(false);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Could not save idea."
@@ -105,136 +120,101 @@ export function IdeasWorkspace() {
   }
 
   return (
-    <div className="w-full min-w-0 overflow-x-hidden">
-      <FocusHeader title="Ideas" subtitle="Capture now, organize later" />
+    <div className="w-full min-w-0">
+      <FocusHeader title="Ideas" eyebrow={`${activeIdeas.length} saved`} />
 
-      <div className="px-4 pt-6 pb-8 md:px-0">
-        <section className="rounded-[20px] border border-[#D8CEFF] bg-[#F3F0FF] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_20px_rgba(124,92,191,0.12)] dark:border-[#3A346B] dark:bg-[#1E1B38]">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-[#4C3585] dark:text-[#DDD6FE]">
-              <Lightbulb className="h-5 w-5 text-[#7C5CBF] dark:text-[#C4B5FD]" />
-              <span>Saved ideas</span>
-            </h2>
-            <span className="rounded-full bg-[#E2DCFF] px-2.5 py-0.5 text-xs font-semibold text-[#4C3585] dark:bg-[#3A346B] dark:text-[#DDD6FE]">
-              {activeIdeas.length}
-            </span>
-          </div>
-          <p className="mt-1 text-[13px] text-[#6B5B95] dark:text-[#A59BC8]">
-            Capture an idea now; turn it into a task or goal when you are ready.
-          </p>
-
-          <div className="mt-4 space-y-2.5">
-            {loading ? (
-              <p className="py-6 text-center text-sm text-[#6B5B95] dark:text-[#A59BC8]">
-                Loading ideas...
-              </p>
-            ) : error ? (
-              <p className="py-4 text-center text-sm text-danger">{error}</p>
-            ) : activeIdeas.length === 0 ? (
-              <p className="py-6 text-center text-sm text-[#6B5B95] dark:text-[#A59BC8]">
-                No ideas yet. Tap + to add one.
-              </p>
-            ) : (
-              activeIdeas.map((idea) => (
-                <div
-                  key={idea.id}
-                  className="flex items-center gap-2.5 rounded-2xl border border-[#E2DCFF] bg-white/95 p-3 dark:border-[#433C7A] dark:bg-[#28244A]"
-                >
-                  <BidiText
-                    text={idea.text}
-                    className="min-w-0 flex-1 text-[15px] break-words"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConvertingIdea(idea);
-                      setConvertKind("Task");
-                      setConvertDate(todayStr);
-                    }}
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#EDE9FE] px-3 text-[13px] font-semibold text-[#5B3EA6] dark:bg-[#3A346B] dark:text-[#DDD6FE]"
-                  >
-                    <ArrowRightCircle className="h-4 w-4" />
-                    Convert
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteInboxItem(idea.id)}
-                    aria-label="Delete idea"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:text-danger"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Floating "+" Button to capture a new Idea */}
-      <button
-        type="button"
-        onClick={() => {
-          setFormError(null);
-          setIdeaText("");
-          setNewSheetOpen(true);
-        }}
-        aria-label="New idea"
-        className="fixed right-4 bottom-24 z-30 flex h-[54px] w-[54px] items-center justify-center rounded-[18px] bg-[#7C5CBF] text-white shadow-[0_8px_18px_rgba(124,92,191,0.45)] transition-transform hover:opacity-95 active:scale-95 md:right-8 md:bottom-8"
-      >
-        <Plus className="h-7 w-7" />
-      </button>
-
-      {/* New Idea Bottom Sheet */}
-      <BottomSheetDialog
-        open={newSheetOpen}
-        onClose={() => setNewSheetOpen(false)}
-        title="New idea"
-        titleId="new-idea-sheet-title"
-        closeLabel="Close idea sheet"
-      >
-        <form onSubmit={handleAddIdea} autoComplete="off" className="space-y-4">
-          {formError && (
-            <p className="rounded-xl border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
-              {formError}
-            </p>
-          )}
-          <textarea
-            autoFocus
-            value={ideaText}
-            onChange={(e) => setIdeaText(e.target.value)}
+      <div className="px-5 pt-5 pb-4 md:px-0">
+        <form
+          onSubmit={handleAddIdea}
+          className="focus-card flex items-end gap-2 py-2 pr-2 pl-4"
+        >
+          <PlainTextInput
+            ref={inputRef}
+            aria-label="New idea"
             placeholder="Write an idea..."
-            dir="auto"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            data-form-type="other"
-            className="min-h-[110px] w-full resize-y rounded-2xl border border-[#D8CEFF] bg-subtle px-3.5 py-3 text-[15px] text-foreground outline-none focus:border-[#7C5CBF]"
+            multiline
+            maxLength={2000}
+            value={ideaText}
+            onChange={setIdeaText}
+            className="max-h-40 flex-1 overflow-y-auto py-2 text-[15px]"
           />
-          <div className="flex gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setNewSheetOpen(false)}
-              className="h-12 flex-1 rounded-full"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={addingIdea || !ideaText.trim()}
-              className="h-12 flex-1 rounded-full bg-[#7C5CBF] text-white hover:bg-[#6A4CAF]"
-            >
-              {addingIdea && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save idea
-            </Button>
-          </div>
+          <button
+            type="submit"
+            aria-label="Save idea"
+            disabled={addingIdea || !ideaText.trim()}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#6D4AE0] text-white disabled:opacity-40"
+          >
+            {addingIdea ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ArrowUp className="h-5 w-5" />
+            )}
+          </button>
         </form>
-      </BottomSheetDialog>
+        {formError && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {formError}
+          </p>
+        )}
+
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Loading ideas...
+          </p>
+        ) : error ? (
+          <p className="py-6 text-center text-sm text-danger">{error}</p>
+        ) : activeIdeas.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            No ideas yet. Write your first one above.
+          </p>
+        ) : (
+          <div className="mt-4 columns-2 gap-3 lg:columns-3">
+            {activeIdeas.map((idea, index) => (
+              <article
+                key={idea.id}
+                className={cn(
+                  "mb-3 break-inside-avoid rounded-[22px] p-3.5",
+                  // Count from the oldest so a card keeps its colour.
+                  IDEA_TINTS[(activeIdeas.length - index) % IDEA_TINTS.length]
+                )}
+              >
+                <BidiText
+                  as="p"
+                  text={idea.text}
+                  className="text-[14.5px] leading-snug font-semibold break-words"
+                />
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  <span className="text-[11.5px] text-muted-foreground">
+                    {formatDisplayDate(idea.created_at.slice(0, 10))}
+                  </span>
+                  <span className="flex">
+                    <button
+                      type="button"
+                      onClick={() => void deleteInboxItem(idea.id)}
+                      aria-label="Delete idea"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-danger"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConvertingIdea(idea);
+                        setConvertKind("Task");
+                        setConvertDate(todayStr);
+                      }}
+                      aria-label="Turn into task or goal"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-card/80"
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                    </button>
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Convert Idea Bottom Sheet */}
       <BottomSheetDialog

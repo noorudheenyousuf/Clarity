@@ -7,7 +7,7 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { Priority, Task } from "@/types";
 
 interface TaskFormDialogProps {
@@ -155,29 +155,34 @@ export function TaskFormDialog({
           )}
 
           <div className="space-y-1.5">
-            <label htmlFor="task-title" className="text-sm font-medium">
+            <span className="block text-sm font-medium">
               Title *
-            </label>
-            <Input
+            </span>
+            <PlainTextInput
               id="task-title"
+              aria-label="Title"
               autoFocus
               placeholder="What needs to be done?"
+              maxLength={200}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
+              onChange={setTitle}
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="task-desc" className="text-sm font-medium">
+            <span className="block text-sm font-medium">
               Description
-            </label>
-            <Textarea
+            </span>
+            <PlainTextInput
               id="task-desc"
+              aria-label="Description"
               placeholder="Optional context or details..."
+              multiline
+              maxLength={2000}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="min-h-[72px]"
+              onChange={setDescription}
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary min-h-[72px]"
             />
           </div>
 
@@ -308,15 +313,18 @@ export function TaskFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="task-notes" className="text-sm font-medium">
+            <span className="block text-sm font-medium">
               Notes
-            </label>
-            <Textarea
+            </span>
+            <PlainTextInput
               id="task-notes"
+              aria-label="Notes"
               placeholder="Optional notes..."
+              multiline
+              maxLength={5000}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="min-h-[72px]"
+              onChange={setNotes}
+              className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm focus:border-primary min-h-[72px]"
             />
           </div>
 

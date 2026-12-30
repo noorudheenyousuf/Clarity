@@ -2,177 +2,163 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-import { useTheme } from "next-themes";
-import { getCardColorSpec } from "@/lib/domain/card-colors";
+import {
+  completedCounts,
+  completedDay,
+  completedGroupLabel,
+  completedTasks,
+  openLooseTasks,
+} from "@/lib/domain/completed";
 import { addDaysToDateString } from "@/lib/domain/dates";
+import { cn } from "@/lib/utils/cn";
+import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
+import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
-import { BidiText } from "@/components/ui/bidi-text";
-import { cn } from "@/lib/utils/cn";
 import type { Task } from "@/types";
 
-const GROUP_DOT_COLORS = ["#3B6EB0", "#E08A1E", "#2E9E6B", "#7C5CBF"] as const;
+const PAGE_SIZE = 50;
 
-function formatFullDate(dateStr: string): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  if (!y || !m || !d) return dateStr;
-  return format(new Date(y, m - 1, d), "d MMMM yyyy");
+const shortDate = (value: string) =>
+  format(new Date(`${value}T00:00:00`), "EEE, d MMM yyyy");
+
+interface Group {
+  label: string;
+  rows: { task: Task; date: string | null }[];
 }
 
-function getGroupLabel(dateStr: string, todayStr: string, tomorrowStr: string): string {
-  if (dateStr === todayStr) return "Today";
-  if (dateStr === tomorrowStr) return "Tomorrow";
-  const [y, m, d] = dateStr.split("-").map(Number);
-  if (!y || !m || !d) return dateStr;
-  return format(new Date(y, m - 1, d), "EEEE");
+function groupBy(rows: Group["rows"], labelOf: (date: string | null) => string) {
+  const groups: Group[] = [];
+  for (const row of rows) {
+    const label = labelOf(row.date);
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.rows.push(row);
+    else groups.push({ label, rows: [row] });
+  }
+  return groups;
 }
 
 export function TasksWorkspace() {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-
-  const { loading, error, tasks, cardColors, todayStr } = useClarity();
+  const { loading, error, tasks, profile, todayStr } = useClarity();
+  const [tab, setTab] = React.useState<"todo" | "completed">("todo");
+  const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
-  const tomorrowStr = React.useMemo(
-    () => addDaysToDateString(todayStr, 1),
-    [todayStr]
+  function openTask(task: Task | null) {
+    setSelectedTask(task);
+    setSheetOpen(true);
+  }
+  useAddAction(() => openTask(null));
+
+  const tomorrowStr = addDaysToDateString(todayStr, 1);
+  const open = openLooseTasks(tasks);
+  const done = completedTasks(tasks).map((task) => ({
+    task,
+    date: completedDay(task, profile?.timezone),
+  }));
+  const counts = completedCounts(
+    done.map((r) => r.date),
+    todayStr
   );
 
-  const activeTasks = React.useMemo(
-    () =>
-      tasks.filter(
-        (t) =>
-          !t.deleted_at &&
-          !t.archived_at &&
-          t.scheduled_date !== todayStr &&
-          t.scheduled_date !== tomorrowStr
-      ),
-    [tasks, todayStr, tomorrowStr]
-  );
-
-  const groups = React.useMemo(() => {
-    const dated = activeTasks
-      .filter((t) => t.scheduled_date !== null)
-      .sort((a, b) =>
-        (a.scheduled_date ?? "").localeCompare(b.scheduled_date ?? "")
-      );
-    const undated = activeTasks.filter((t) => t.scheduled_date === null);
-
-    const dateOrder: string[] = [];
-    for (const t of dated) {
-      if (t.scheduled_date && !dateOrder.includes(t.scheduled_date)) {
-        dateOrder.push(t.scheduled_date);
-      }
-    }
-
-    const result: Array<{
-      key: string;
-      title: string;
-      color: string;
-      items: Task[];
-    }> = dateOrder.map((d, idx) => ({
-      key: d,
-      title: getGroupLabel(d, todayStr, tomorrowStr),
-      color: GROUP_DOT_COLORS[idx % GROUP_DOT_COLORS.length]!,
-      items: dated.filter((t) => t.scheduled_date === d),
-    }));
-
-    if (undated.length > 0) {
-      result.push({
-        key: "random",
-        title: "Random",
-        color: "#64748B",
-        items: undated,
-      });
-    }
-
-    return result;
-  }, [activeTasks, todayStr, tomorrowStr]);
-
-  const totalLabel = `${activeTasks.length} ${
-    activeTasks.length === 1 ? "task" : "tasks"
-  } in total`;
+  const groups =
+    tab === "todo"
+      ? groupBy(
+          open.map((task) => ({ task, date: task.scheduled_date })),
+          (date) => {
+            if (!date) return "No date";
+            if (date < todayStr) return "Overdue";
+            if (date === todayStr) return "Today";
+            if (date === tomorrowStr) return "Tomorrow";
+            return "Later";
+          }
+        )
+      : groupBy(done.slice(0, limit), (date) =>
+          completedGroupLabel(date!, todayStr)
+        );
 
   return (
-    <div>
-      <FocusHeader title="All tasks" eyebrow={totalLabel} backHref="/" />
+    <div className="w-full min-w-0">
+      <FocusHeader title="All tasks" backHref="/" />
 
-      <div className="space-y-6 px-4 pt-6 pb-8 md:px-0">
-        {loading ? (
-          <div className="focus-card py-10 text-center text-sm text-muted-foreground">
-            Loading tasks...
-          </div>
-        ) : error ? (
-          <div className="focus-card py-8 text-center text-sm text-danger">
-            {error}
-          </div>
-        ) : groups.length === 0 ? (
-          <div className="focus-card py-10 text-center text-sm text-muted-foreground">
-            No tasks yet.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
-            {groups.map((group) => (
-              <section key={group.key} className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: group.color }}
-                    />
-                    <span>{group.title}</span>
-                  </h2>
-                  <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                    {group.items.length}{" "}
-                    {group.items.length === 1 ? "task" : "tasks"}
-                  </span>
-                </div>
+      <div className="px-5 pt-5 pb-4 md:px-0">
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-card p-1 shadow-[var(--card-shadow)]">
+          {(
+            [
+              ["todo", "To do", open.length],
+              ["completed", "Completed", done.length],
+            ] as const
+          ).map(([key, label, total]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={tab === key}
+              onClick={() => setTab(key)}
+              className={cn(
+                "min-h-[40px] rounded-full text-sm font-semibold",
+                tab === key ? "bg-accent text-white" : "text-muted-foreground"
+              )}
+            >
+              {label} · {total}
+            </button>
+          ))}
+        </div>
 
-                <div className="grid gap-2.5">
-                  {group.items.map((task) => {
-                    const colorSpec = getCardColorSpec(cardColors[task.id]);
-                    const tint = isDark
-                      ? colorSpec.tintDark
-                      : colorSpec.tintLight;
-                    const border = isDark
-                      ? colorSpec.borderDark
-                      : colorSpec.borderLight;
-
-                    return (
-                      <button
-                        key={task.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedTask(task);
-                          setSheetOpen(true);
-                        }}
-                        style={{ backgroundColor: tint, borderColor: border }}
-                        className="focus-card flex w-full flex-col gap-0.5 px-4 py-3.5 text-left transition-transform active:scale-[0.985]"
-                      >
-                        <BidiText
-                          as="span"
-                          text={task.title}
-                          className={cn(
-                            "text-[15px] font-semibold",
-                            task.status === "completed" &&
-                              "text-muted-foreground line-through"
-                          )}
-                        />
-                        <span className="min-h-[15px] text-xs text-muted-foreground">
-                          {task.scheduled_date
-                            ? formatFullDate(task.scheduled_date)
-                            : ""}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
+        {tab === "completed" && done.length > 0 && (
+          <dl className="focus-card mt-3 grid grid-cols-3 py-3 text-center">
+            {(
+              [
+                ["This week", counts.week],
+                ["This month", counts.month],
+                ["All time", counts.total],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-bold">{value}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
+        )}
+
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Loading tasks...
+          </p>
+        ) : error ? (
+          <p className="py-6 text-center text-sm text-danger">{error}</p>
+        ) : groups.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {tab === "todo" ? "Nothing to do." : "No completed tasks yet."}
+          </p>
+        ) : (
+          groups.map((group) => (
+            <section key={group.label} className="mt-5">
+              <h2 className="mb-2.5 text-[15px] font-bold">{group.label}</h2>
+              <div className="space-y-2.5">
+                {group.rows.map(({ task, date }) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onOpen={openTask}
+                    dateLabel={date ? shortDate(date) : undefined}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+
+        {tab === "completed" && done.length > limit && (
+          <button
+            type="button"
+            onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
+            className="focus-card mt-4 min-h-[46px] w-full text-sm font-semibold text-primary"
+          >
+            Show older
+          </button>
         )}
       </div>
 

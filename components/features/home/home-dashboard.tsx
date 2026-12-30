@@ -6,14 +6,15 @@ import { format } from "date-fns";
 import {
   CalendarCheck2,
   ChevronRight,
-  Plus,
   Shuffle,
   Sparkles,
 } from "lucide-react";
+import { completedDay, completedTasks } from "@/lib/domain/completed";
 import { getGreeting } from "@/lib/domain/dates";
-import { filterTasksByView, getTodayProgress } from "@/lib/domain/tasks";
+import { filterTasksByView } from "@/lib/domain/tasks";
 import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
+import { CompletedSection } from "@/components/features/completed-section";
 import { FocusHeader } from "@/components/features/focus-header";
 import { useGoalPicks } from "@/components/features/home/use-goal-picks";
 import { TaskRow } from "@/components/features/task-row";
@@ -35,10 +36,20 @@ export function HomeDashboard() {
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
 
-  const todayTasks = filterTasksByView(tasks, "today", todayStr);
+  const todayTasks = filterTasksByView(tasks, "today", todayStr).filter(
+    (t) => t.status === "pending"
+  );
+  const doneToday = completedTasks(tasks).filter(
+    (t) => completedDay(t, profile?.timezone) === todayStr
+  );
   const tomorrowTasks = filterTasksByView(tasks, "tomorrow", todayStr);
-  const progress = getTodayProgress(tasks, todayStr);
-  const left = progress.total - progress.completed;
+  const left = todayTasks.length;
+  const total = left + doneToday.length;
+  const progress = {
+    total,
+    completed: doneToday.length,
+    percentage: total ? Math.round((doneToday.length / total) * 100) : 0,
+  };
 
   const name = profile?.full_name?.trim() || userName?.trim() || "";
   const greeting = `${getGreeting()}${name ? `, ${name}` : ""}`;
@@ -128,6 +139,8 @@ export function HomeDashboard() {
                   <p className="text-sm text-muted-foreground">
                     {picks.busy ? (
                       "Picking from your goals..."
+                    ) : doneToday.length > 0 ? (
+                      "All done for today. Well done!"
                     ) : (
                       <>
                         Nothing for today. Add a task, or add topics to your{" "}
@@ -147,27 +160,19 @@ export function HomeDashboard() {
                 </div>
               )}
 
-              <div className="mt-3 flex gap-2.5">
-                {picks.canSwap && (
-                  <button
-                    type="button"
-                    disabled={picks.busy}
-                    onClick={picks.swap}
-                    className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-2 text-sm font-semibold text-primary disabled:opacity-50"
-                  >
-                    <Shuffle className="h-4 w-4" />
-                    Other picks
-                  </button>
-                )}
+              {picks.canSwap && (
                 <button
                   type="button"
-                  onClick={() => openTask(null)}
-                  className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-2 text-sm font-semibold text-primary"
+                  disabled={picks.busy}
+                  onClick={picks.swap}
+                  className="focus-card mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 text-sm font-semibold text-primary disabled:opacity-50"
                 >
-                  <Plus className="h-4 w-4" />
-                  My own task
+                  <Shuffle className="h-4 w-4" />
+                  Other picks
                 </button>
-              </div>
+              )}
+
+              <CompletedSection tasks={doneToday} onOpen={openTask} />
             </section>
 
             {tomorrowTasks.length > 0 && (

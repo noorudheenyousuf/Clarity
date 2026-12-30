@@ -28,16 +28,24 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   /** Coloured left edge instead of a dot (planner timeline). */
   edge?: boolean;
+  /** Shown before the time, for lists that span several days. */
+  dateLabel?: string;
 }
 
-export function TaskRow({ task, onOpen, edge = false }: TaskRowProps) {
+export function TaskRow({
+  task,
+  onOpen,
+  edge = false,
+  dateLabel,
+}: TaskRowProps) {
   const { goals, toggleTaskComplete } = useClarity();
   const accent = useTaskAccent()(task);
   const done = task.status === "completed";
   const goalTitle = goals.find((g) => g.id === task.goal_id)?.title;
   const meta = [
+    dateLabel,
     task.scheduled_time ? formatTime(task.scheduled_time) : null,
-    goalTitle ?? (edge || task.scheduled_time ? null : "Anytime"),
+    goalTitle ?? (edge || dateLabel || task.scheduled_time ? null : "Anytime"),
   ]
     .filter(Boolean)
     .join(" · ");

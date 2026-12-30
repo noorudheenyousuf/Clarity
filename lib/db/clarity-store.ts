@@ -120,6 +120,24 @@ export function writeLocalSnapshot(snapshot: ClaritySnapshot): void {
   }
 }
 
+/** Reads every row, since Supabase caps each response (1000 by default). */
+export async function fetchAllRows<T>(
+  page: (
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  size = 1000
+): Promise<{ data: T[] }> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + size - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    // A server cap below `size` also returns short pages, so stop on empty.
+    if (!data || data.length === 0) return { data: rows };
+  }
+}
+
 export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
   const supabase = createSupabaseBrowserClient();
   if (!supabase) {
@@ -169,12 +187,16 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
       .eq("user_id", user.id)
       .is("deleted_at", null)
       .order("order", { ascending: true }),
-    supabase
-      .from("tasks")
-      .select("*")
-      .eq("user_id", user.id)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false }),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)
+    ),
     supabase
       .from("task_reschedules")
       .select("*")

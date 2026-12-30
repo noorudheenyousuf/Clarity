@@ -169,17 +169,26 @@ export function HomeDashboard() {
                 </div>
               )}
 
-              {picks.canSwap && (
-                <button
-                  type="button"
-                  disabled={picks.busy}
-                  onClick={picks.swap}
-                  className="focus-card mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 text-sm font-semibold text-primary disabled:opacity-50"
+              <div className="mt-3 flex gap-2.5">
+                {picks.canSwap && (
+                  <button
+                    type="button"
+                    disabled={picks.busy}
+                    onClick={picks.swap}
+                    className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-2 text-sm font-semibold text-primary disabled:opacity-50"
+                  >
+                    <Shuffle className="h-4 w-4" />
+                    Other picks
+                  </button>
+                )}
+                <Link
+                  href="/tasks"
+                  className="focus-card flex min-h-[46px] flex-1 items-center justify-center gap-1 text-sm font-semibold text-primary"
                 >
-                  <Shuffle className="h-4 w-4" />
-                  Other picks
-                </button>
-              )}
+                  View all tasks
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
 
               <CompletedSection tasks={doneToday} onOpen={openTask} />
             </section>
@@ -204,15 +213,6 @@ export function HomeDashboard() {
           </div>
         )}
 
-        <div className="mt-5 text-center">
-          <Link
-            href="/tasks"
-            className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary"
-          >
-            View all tasks
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
       </div>
 
       <FocusTaskSheet

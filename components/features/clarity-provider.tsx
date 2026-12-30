@@ -70,6 +70,7 @@ interface ClarityContextValue {
   storageMode: "supabase" | "local";
   userEmail: string | null;
   userName: string | null;
+  userAvatar: string | null;
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
@@ -500,6 +501,8 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     storageMode: snapshot?.storageMode ?? "local",
     userEmail: snapshot?.userEmail ?? null,
     userName: snapshot?.userName ?? snapshot?.profile?.full_name ?? null,
+    userAvatar:
+      snapshot?.userAvatar ?? snapshot?.profile?.avatar_url ?? null,
     profile: snapshot?.profile ?? null,
     categories: snapshot?.categories ?? [],
     goals: snapshot?.goals ?? [],

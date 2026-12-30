@@ -1,0 +1,408 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { format } from "date-fns";
+import { Mic, Send, Square, Trash2, Volume2, X } from "lucide-react";
+import {
+  ASSISTANT_NAME,
+  type AssistantReply,
+  type SuggestedTask,
+} from "@/lib/domain/assistant";
+import { openItems } from "@/lib/domain/completed";
+import { applyGoalOrder } from "@/lib/domain/goal-order";
+import { cn } from "@/lib/utils/cn";
+import { useClarity } from "@/components/features/clarity-provider";
+import { useRecorder } from "@/components/features/assistant/use-recorder";
+import { TaskRow } from "@/components/features/task-row";
+import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
+import { PlainTextInput } from "@/components/ui/plain-text-input";
+import type { Task } from "@/types";
+
+interface Message {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  tasks?: SuggestedTask[];
+  /** Set once the suggested tasks were added or turned down. */
+  answered?: "added" | "dismissed";
+}
+
+const SUGGESTIONS = ["ഇന്ന് എന്ത് ചെയ്യണം?", "ഈ ആഴ്ച എങ്ങനെ?"];
+
+const shortDate = (value: string) =>
+  format(new Date(`${value}T00:00:00`), "EEE, d MMM");
+
+export function AssistantWorkspace() {
+  const {
+    loading,
+    tasks,
+    milestones,
+    goals,
+    goalOrder,
+    inboxItems,
+    profile,
+    userName,
+    userEmail,
+    todayStr,
+    createTask,
+  } = useClarity();
+  const [messages, setMessages] = React.useState<Message[]>([]);
+  const [draft, setDraft] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
+  const endRef = React.useRef<HTMLDivElement>(null);
+
+  // The conversation stays on this device only.
+  const storageKey = loading
+    ? null
+    : `clarity_assistant_v1:${userEmail ?? "local"}`;
+  const loadedKey = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!storageKey) return;
+    try {
+      setMessages(JSON.parse(localStorage.getItem(storageKey) ?? "[]"));
+    } catch {
+      setMessages([]);
+    }
+    loadedKey.current = storageKey;
+  }, [storageKey]);
+
+  function update(change: (prev: Message[]) => Message[]) {
+    setMessages((prev) => {
+      const next = change(prev).slice(-40);
+      if (loadedKey.current) {
+        localStorage.setItem(loadedKey.current, JSON.stringify(next));
+      }
+      return next;
+    });
+  }
+
+  React.useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, busy]);
+
+  const open = openItems(tasks, milestones, applyGoalOrder(goals, goalOrder));
+  const today = open.filter(
+    (t) => t.scheduled_date !== null && t.scheduled_date <= todayStr
+  );
+  const name = profile?.full_name?.trim() || userName?.trim() || "";
+
+  function context(): string {
+    const goalName = (id: string | null) =>
+      goals.find((g) => g.id === id)?.title;
+    const pending = open
+      .slice(0, 80)
+      .map(
+        (t) =>
+          `- ${t.title}${t.scheduled_date ? ` (${t.scheduled_date})` : ""}${
+            goalName(t.goal_id) ? ` [goal: ${goalName(t.goal_id)}]` : ""
+          }`
+      );
+    const done = tasks
+      .filter((t) => t.status === "completed" && t.completed_at)
+      .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
+      .slice(0, 20)
+      .map((t) => `- ${t.title} (${t.completed_at!.slice(0, 10)})`);
+    const ideas = inboxItems
+      .filter((i) => !i.archived && !i.deleted_at)
+      .slice(0, 20)
+      .map((i) => `- ${i.text}`);
+    return [
+      "PENDING:",
+      ...pending,
+      "RECENTLY DONE:",
+      ...done,
+      "IDEAS:",
+      ...ideas,
+    ]
+      .join("\n")
+      .slice(0, 12_000);
+  }
+
+  async function send(input: { message?: string; audio?: string }) {
+    if (busy || loading) return;
+    setBusy(true);
+    setError(null);
+    const history = messages
+      .slice(-20)
+      .map(({ role, text }) => ({ role, text: text.slice(0, 4000) }));
+    const id = crypto.randomUUID();
+    update((prev) => [
+      ...prev,
+      { id, role: "user", text: input.message ?? "🎤 …" },
+    ]);
+    setDraft("");
+    try {
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...input,
+          today: todayStr,
+          name,
+          context: context(),
+          history,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | (AssistantReply & { error?: string })
+        | null;
+      if (!res.ok || !data?.reply) {
+        throw new Error(data?.error ?? "Something went wrong. Please retry.");
+      }
+      update((prev) => [
+        ...prev.map((m) =>
+          m.id === id && input.audio
+            ? { ...m, text: `🎤 ${data.heard ?? "Voice message"}` }
+            : m
+        ),
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          text: data.reply,
+          tasks: data.tasks,
+        },
+      ]);
+    } catch (err) {
+      // Take the unanswered message back so it can be sent again.
+      update((prev) => prev.filter((m) => m.id !== id));
+      if (input.message) setDraft(input.message);
+      setError(err instanceof Error ? err.message : "Please retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const { recording, toggle } = useRecorder(
+    (audio) => void send({ audio }),
+    setError
+  );
+
+  const answer = (id: string, answered: Message["answered"]) =>
+    update((prev) => prev.map((m) => (m.id === id ? { ...m, answered } : m)));
+
+  async function addTasks(message: Message) {
+    answer(message.id, "added");
+    try {
+      for (const task of message.tasks ?? []) {
+        await createTask({
+          title: task.title,
+          scheduled_date: task.date,
+          priority: "medium",
+        });
+      }
+    } catch (err) {
+      answer(message.id, undefined);
+      setError(err instanceof Error ? err.message : "Could not add the task.");
+    }
+  }
+
+  function speak(text: string) {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = /[\u0D00-\u0D7F]/.test(text) ? "ml-IN" : "en-IN";
+    window.speechSynthesis.speak(utterance);
+  }
+
+  const submit = () => {
+    if (draft.trim()) void send({ message: draft.trim() });
+  };
+  const round =
+    "focus-card flex h-11 w-11 shrink-0 items-center justify-center";
+
+  return (
+    <div className="w-full min-w-0">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-background px-5 pt-[calc(1.1rem+env(safe-area-inset-top))] pb-3 md:px-0">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            {format(new Date(`${todayStr}T00:00:00`), "EEEE, d MMMM")}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {ASSISTANT_NAME}
+          </h1>
+        </div>
+        <div className="flex gap-2">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear chat"
+              onClick={() => {
+                if (window.confirm("Clear this chat?")) update(() => []);
+              }}
+              className={cn(round, "text-muted-foreground")}
+            >
+              <Trash2 className="h-[18px] w-[18px]" />
+            </button>
+          )}
+          <Link href="/" aria-label="Close assistant" className={round}>
+            <X className="h-5 w-5" />
+          </Link>
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-3 px-5 pt-2 pb-48 md:px-0">
+        <div className="focus-card p-4">
+          <p className="text-base font-bold">
+            ഹലോ{name ? `, ${name}` : ""}!
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {today.length > 0
+              ? `ഇന്ന് ${today.length} കാര്യങ്ങൾ ബാക്കിയുണ്ട്.`
+              : "ഇന്നത്തേക്ക് ഒന്നും ബാക്കിയില്ല."}
+          </p>
+          {today.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {today.slice(0, 4).map((task) => (
+                <TaskRow key={task.id} task={task} onOpen={setSelectedTask} />
+              ))}
+            </div>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            Your tasks, ideas and messages are sent to Google Gemini. On the
+            free tier Google may use and review them, so leave out private
+            details.
+          </p>
+        </div>
+
+        {messages.map((m) =>
+          m.role === "user" ? (
+            <p
+              key={m.id}
+              dir="auto"
+              className="max-w-[85%] self-end rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-sm whitespace-pre-wrap text-white"
+            >
+              {m.text}
+            </p>
+          ) : (
+            <div key={m.id} className="focus-card p-4 text-sm">
+              <p dir="auto" className="whitespace-pre-wrap">
+                {m.text}
+              </p>
+              {m.tasks && m.tasks.length > 0 && (
+                <>
+                  <ul className="mt-3 space-y-2">
+                    {m.tasks.map((t, i) => (
+                      <li
+                        key={i}
+                        className="flex min-h-[56px] flex-col justify-center rounded-2xl border border-border px-4 py-2"
+                      >
+                        <span dir="auto" className="font-semibold">
+                          {t.title}
+                        </span>
+                        {t.date && (
+                          <span className="text-xs text-muted-foreground">
+                            {shortDate(t.date)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {m.answered ? (
+                    <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                      {m.answered === "added" ? "Added ✓" : "Not added"}
+                    </p>
+                  ) : (
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void addTasks(m)}
+                        className="min-h-[44px] flex-1 rounded-full bg-accent font-semibold text-white"
+                      >
+                        ചേർക്കൂ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => answer(m.id, "dismissed")}
+                        className="min-h-[44px] flex-1 rounded-full bg-subtle font-semibold text-muted-foreground"
+                      >
+                        വേണ്ട
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Read aloud"
+                onClick={() => speak(m.text)}
+                className="mt-2 -mb-2 flex h-9 w-9 items-center justify-center text-muted-foreground"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+            </div>
+          )
+        )}
+        {busy && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Thinking…
+          </p>
+        )}
+        <div ref={endRef} className="scroll-mb-48" />
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-background px-4 pt-2 pb-[calc(12px+env(safe-area-inset-bottom,0px))] md:left-auto md:mx-auto md:max-w-xl">
+        {error && (
+          <p role="alert" className="mb-2 px-1 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <div className="mb-2 flex gap-2 overflow-x-auto">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={busy}
+              onClick={() => void send({ message: s })}
+              className="focus-card shrink-0 px-3.5 py-2 text-xs font-semibold text-primary"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="focus-card flex items-end gap-2 py-2 pr-2 pl-4">
+          <PlainTextInput
+            aria-label="Message"
+            placeholder={recording ? "Listening… tap ■ to send" : "Message…"}
+            value={draft}
+            onChange={setDraft}
+            onEnter={submit}
+            maxLength={4000}
+            className="min-h-[44px] flex-1 py-3 text-sm focus-visible:!outline-none"
+          />
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={
+              draft.trim()
+                ? "Send"
+                : recording
+                  ? "Stop and send"
+                  : "Record voice message"
+            }
+            onClick={draft.trim() && !recording ? submit : toggle}
+            className={cn(
+              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-50",
+              recording ? "bg-danger" : "bg-accent"
+            )}
+          >
+            {recording ? (
+              <Square className="h-4 w-4" />
+            ) : draft.trim() ? (
+              <Send className="h-4 w-4" />
+            ) : (
+              <Mic className="h-5 w-5" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      <FocusTaskSheet
+        open={selectedTask !== null}
+        onClose={() => setSelectedTask(null)}
+        task={selectedTask}
+      />
+    </div>
+  );
+}

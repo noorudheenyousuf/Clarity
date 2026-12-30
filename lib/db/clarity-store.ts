@@ -16,6 +16,7 @@ import type {
 export interface ClaritySnapshot {
   userEmail: string | null;
   userName: string | null;
+  userAvatar?: string | null;
   profile: Profile | null;
   categories: Category[];
   goals: Goal[];
@@ -234,6 +235,10 @@ export async function loadClaritySnapshot(): Promise<ClaritySnapshot> {
   return {
     userEmail,
     userName,
+    userAvatar:
+      (user.user_metadata?.avatar_url as string | undefined) ??
+      (user.user_metadata?.picture as string | undefined) ??
+      null,
     storageMode: "supabase",
     goalOrder: (user.user_metadata?.goal_order as string[] | undefined) ?? [],
     profile: (profileRes.data as Profile | null) ?? null,

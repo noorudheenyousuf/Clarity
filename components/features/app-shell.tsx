@@ -48,6 +48,9 @@ function AppShellInner({ children }: AppShellProps) {
   const { userEmail, userName } = useClarity();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
 
+  // The chat screen has its own bar at the bottom.
+  const chat = pathname.startsWith("/assistant");
+
   const addRef = React.useRef<(() => void) | null>(null);
   const router = useRouter();
   // Pages without their own "+" action fall back to the Today screen.
@@ -171,7 +174,7 @@ function AppShellInner({ children }: AppShellProps) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 pb-32 md:px-8 md:py-6 md:pb-24">
           <AddActionContext.Provider value={addRef}>
             {children}
@@ -179,50 +182,54 @@ function AppShellInner({ children }: AppShellProps) {
         </main>
       </div>
 
-      <button
-        type="button"
-        onClick={handleAdd}
-        aria-label="Add"
-        className="fixed right-8 bottom-8 z-30 hidden h-14 w-14 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] md:flex"
-      >
-        <Plus className="h-7 w-7" />
-      </button>
+      {!chat && (
+        <>
+          <button
+            type="button"
+            onClick={handleAdd}
+            aria-label="Add"
+            className="fixed right-8 bottom-8 z-30 hidden h-14 w-14 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] md:flex"
+          >
+            <Plus className="h-7 w-7" />
+          </button>
 
-      {/* Floating mobile navigation with the add button in the middle */}
-      <nav
-        aria-label="Main"
-        className="fixed right-4 bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-4 z-30 flex h-[70px] items-center justify-around rounded-[26px] bg-card px-1.5 shadow-[0_10px_30px_rgba(20,27,45,0.16)] md:hidden"
-      >
-        {PRIMARY_TABS.map(({ href, label, icon: Icon }, index) => {
-          const active = isActive(href);
-          return (
-            <React.Fragment key={href}>
-              {index === 2 && (
-                <button
-                  type="button"
-                  onClick={handleAdd}
-                  aria-label="Add"
-                  className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] transition-transform active:scale-95"
-                >
-                  <Plus className="h-7 w-7" />
-                </button>
-              )}
-              <Link
-                href={href}
-                prefetch={true}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold",
-                  active ? "text-primary" : "text-muted-foreground"
-                )}
-              >
-                <Icon className="h-[21px] w-[21px]" />
-                <span>{label}</span>
-              </Link>
-            </React.Fragment>
-          );
-        })}
-      </nav>
+          {/* Floating mobile navigation with the add button in the middle */}
+          <nav
+            aria-label="Main"
+            className="fixed right-4 bottom-[calc(14px+env(safe-area-inset-bottom,0px))] left-4 z-30 flex h-[70px] items-center justify-around rounded-[26px] bg-card px-1.5 shadow-[0_10px_30px_rgba(20,27,45,0.16)] md:hidden"
+          >
+            {PRIMARY_TABS.map(({ href, label, icon: Icon }, index) => {
+              const active = isActive(href);
+              return (
+                <React.Fragment key={href}>
+                  {index === 2 && (
+                    <button
+                      type="button"
+                      onClick={handleAdd}
+                      aria-label="Add"
+                      className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[19px] bg-accent text-white shadow-[0_8px_18px_rgba(23,37,84,0.35)] transition-transform active:scale-95"
+                    >
+                      <Plus className="h-7 w-7" />
+                    </button>
+                  )}
+                  <Link
+                    href={href}
+                    prefetch={true}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold",
+                      active ? "text-primary" : "text-muted-foreground"
+                    )}
+                  >
+                    <Icon className="h-[21px] w-[21px]" />
+                    <span>{label}</span>
+                  </Link>
+                </React.Fragment>
+              );
+            })}
+          </nav>
+        </>
+      )}
     </div>
   );
 }

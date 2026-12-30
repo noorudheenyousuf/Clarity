@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, LogOut, User } from "lucide-react";
-import { useClarity } from "@/components/features/clarity-provider";
-import { ThemeToggle } from "@/components/features/theme-toggle";
+import { ChevronLeft, Sparkles } from "lucide-react";
+import { Avatar, ProfileSheet } from "@/components/features/profile-sheet";
 
 interface FocusHeaderProps {
   title: string;
@@ -14,9 +13,8 @@ interface FocusHeaderProps {
 
 /** Shared page header: small eyebrow line, large title, profile button. */
 export function FocusHeader({ title, eyebrow, backHref }: FocusHeaderProps) {
-  const { userEmail, userName } = useClarity();
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const initial = (userName || userEmail || "").trim().charAt(0).toUpperCase();
+  const [profileOpen, setProfileOpen] = React.useState(false);
+  const closeProfile = React.useCallback(() => setProfileOpen(false), []);
 
   return (
     <header className="flex items-start justify-between gap-3 px-5 pt-[calc(1.4rem+env(safe-area-inset-top))] md:px-0 md:pt-2">
@@ -42,60 +40,25 @@ export function FocusHeader({ title, eyebrow, backHref }: FocusHeaderProps) {
         </div>
       </div>
 
-      <div className="relative shrink-0">
+      <div className="flex shrink-0 gap-2">
+        <Link
+          href="/assistant"
+          aria-label="Open assistant"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-card text-primary shadow-[var(--card-shadow)]"
+        >
+          <Sparkles className="h-5 w-5" />
+        </Link>
         <button
           type="button"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          aria-expanded={menuOpen}
-          aria-haspopup="menu"
-          aria-label="Profile options"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-card text-base font-bold text-primary shadow-[var(--card-shadow)]"
+          onClick={() => setProfileOpen(true)}
+          aria-haspopup="dialog"
+          aria-label="Profile and settings"
+          className="rounded-full shadow-[var(--card-shadow)]"
         >
-          {initial || <User className="h-5 w-5" />}
+          <Avatar className="h-11 w-11 bg-card text-base" />
         </button>
-
-        {menuOpen && (
-          <div
-            role="menu"
-            className="focus-card absolute right-0 z-50 mt-2 w-64 p-2"
-          >
-            <div className="border-b border-border px-3 py-2">
-              <p className="truncate text-sm font-medium">
-                {userName || "Focus User"}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {userEmail || "Not signed in"}
-              </p>
-            </div>
-
-            <div className="px-1 pt-2 pb-1">
-              <ThemeToggle />
-            </div>
-
-            {userEmail ? (
-              <form action="/auth/signout" method="post" className="mt-1">
-                <button
-                  type="submit"
-                  role="menuitem"
-                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-surface"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Sign out</span>
-                </button>
-              </form>
-            ) : (
-              <Link
-                href="/login"
-                role="menuitem"
-                onClick={() => setMenuOpen(false)}
-                className="mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-primary hover:bg-surface"
-              >
-                <span>Sign in</span>
-              </Link>
-            )}
-          </div>
-        )}
       </div>
+      <ProfileSheet open={profileOpen} onClose={closeProfile} />
     </header>
   );
 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { getCardColorSpec } from "@/lib/domain/card-colors";
+import { isTopicEntry } from "@/lib/domain/completed";
 import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { BidiText } from "@/components/ui/bidi-text";
@@ -38,7 +39,18 @@ export function TaskRow({
   edge = false,
   dateLabel,
 }: TaskRowProps) {
-  const { goals, toggleTaskComplete } = useClarity();
+  const { goals, milestones, toggleTaskComplete, toggleMilestoneComplete } =
+    useClarity();
+  // A topic ticked on the Goals page has no task behind it to edit.
+  const isTopic = isTopicEntry(task);
+  const open = () => {
+    if (!isTopic) onOpen(task);
+  };
+  const toggle = () => {
+    const topic = milestones.find((m) => m.id === task.milestone_id);
+    if (!isTopic) void toggleTaskComplete(task);
+    else if (topic) void toggleMilestoneComplete(topic);
+  };
   const accent = useTaskAccent()(task);
   const done = task.status === "completed";
   const goalTitle = goals.find((g) => g.id === task.goal_id)?.title;
@@ -52,24 +64,27 @@ export function TaskRow({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(task)}
+      role={isTopic ? undefined : "button"}
+      tabIndex={isTopic ? undefined : 0}
+      onClick={open}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen(task);
+          open();
         }
       }}
       style={edge ? { borderLeft: `4px solid ${accent}` } : undefined}
-      className="focus-card flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 transition-transform active:scale-[0.985]"
+      className={cn(
+        "focus-card flex w-full min-w-0 items-center gap-3 px-4 py-3.5",
+        !isTopic && "cursor-pointer transition-transform active:scale-[0.985]"
+      )}
     >
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          void toggleTaskComplete(task);
+          toggle();
         }}
         aria-label={
           done ? `Mark "${task.title}" pending` : `Mark "${task.title}" done`

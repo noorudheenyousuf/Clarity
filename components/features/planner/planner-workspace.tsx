@@ -3,7 +3,7 @@
 import * as React from "react";
 import { format } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { completedDay, completedTasks } from "@/lib/domain/completed";
+import { completedDay, completedItems } from "@/lib/domain/completed";
 import {
   getWeekDates,
   groupTasksByDate,
@@ -27,7 +27,7 @@ function parseDate(dateStr: string): Date {
 }
 
 export function PlannerWorkspace() {
-  const { tasks, todayStr, profile } = useClarity();
+  const { tasks, milestones, goals, todayStr, profile } = useClarity();
   const [calendarOpen, setCalendarOpen] = React.useState(false);
 
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
@@ -66,7 +66,7 @@ export function PlannerWorkspace() {
     .sort((a, b) =>
       (a.scheduled_time ?? "99").localeCompare(b.scheduled_time ?? "99")
     );
-  const doneThatDay = completedTasks(tasks).filter(
+  const doneThatDay = completedItems(tasks, milestones, goals).filter(
     (t) => completedDay(t, profile?.timezone) === selectedDate
   );
   const dayTotal = selectedDayTasks.length + doneThatDay.length;

@@ -9,7 +9,7 @@ import {
   Shuffle,
   Sparkles,
 } from "lucide-react";
-import { completedDay, completedTasks } from "@/lib/domain/completed";
+import { completedDay, completedItems } from "@/lib/domain/completed";
 import { getGreeting } from "@/lib/domain/dates";
 import { filterTasksByView } from "@/lib/domain/tasks";
 import { useAddAction } from "@/components/features/add-action";
@@ -30,7 +30,16 @@ function formatLongDate(dateStr: string): string {
 const count = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 
 export function HomeDashboard() {
-  const { loading, error, userName, profile, tasks, todayStr } = useClarity();
+  const {
+    loading,
+    error,
+    userName,
+    profile,
+    tasks,
+    milestones,
+    goals,
+    todayStr,
+  } = useClarity();
   const picks = useGoalPicks();
 
   const [sheetOpen, setSheetOpen] = React.useState(false);
@@ -39,7 +48,7 @@ export function HomeDashboard() {
   const todayTasks = filterTasksByView(tasks, "today", todayStr).filter(
     (t) => t.status === "pending"
   );
-  const doneToday = completedTasks(tasks).filter(
+  const doneToday = completedItems(tasks, milestones, goals).filter(
     (t) => completedDay(t, profile?.timezone) === todayStr
   );
   const tomorrowTasks = filterTasksByView(tasks, "tomorrow", todayStr);

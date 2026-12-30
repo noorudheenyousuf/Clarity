@@ -219,8 +219,14 @@ export async function updateMilestoneRecord(
   const ts = nowIso();
   const supabase = createSupabaseBrowserClient();
 
+  // Saving a goal resends every topic: keep the original completion time.
+  const previous = current.milestones.find((m) => m.id === milestoneId);
+  const completionChanged =
+    typeof updates.completed === "boolean" &&
+    updates.completed !== previous?.completed;
+
   const patch: Record<string, unknown> = { ...updates, updated_at: ts };
-  if (typeof updates.completed === "boolean") {
+  if (completionChanged) {
     patch.completed_at = updates.completed ? ts : null;
   }
 
@@ -239,8 +245,7 @@ export async function updateMilestoneRecord(
         ? {
             ...m,
             ...updates,
-            completed_at:
-              typeof updates.completed === "boolean"
+            completed_at: completionChanged
                 ? updates.completed
                   ? ts
                   : null

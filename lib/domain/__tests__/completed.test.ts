@@ -3,9 +3,10 @@ import {
   completedCounts,
   completedDay,
   completedGroupLabel,
+  completedItems,
   openLooseTasks,
 } from "../completed";
-import type { Task } from "@/types";
+import type { Goal, Milestone, Task } from "@/types";
 
 const task = (id: string, extra: Partial<Task>) =>
   ({
@@ -39,6 +40,29 @@ describe("completed tasks", () => {
   it("labels recent days, then months", () => {
     expect(completedGroupLabel("2026-12-29", "2026-12-30")).toBe("Yesterday");
     expect(completedGroupLabel("2026-11-02", "2026-12-30")).toBe("November 2026");
+  });
+
+  it("adds topics ticked directly, without counting one twice", () => {
+    const topic = (id: string, completed = true) =>
+      ({
+        id,
+        goal_id: "g",
+        completed,
+        completed_at: "2026-12-30T10:00:00Z",
+        deleted_at: null,
+      }) as Milestone;
+    const items = completedItems(
+      [
+        task("t", {
+          status: "completed",
+          milestone_id: "viaTask",
+          completed_at: "2026-12-29T10:00:00Z",
+        }),
+      ],
+      [topic("viaTask"), topic("direct"), topic("open", false)],
+      [{ id: "g", deleted_at: null } as Goal]
+    );
+    expect(items.map((i) => i.id)).toEqual(["topic:direct", "t"]);
   });
 
   it("lists open tasks without a goal, undated last", () => {

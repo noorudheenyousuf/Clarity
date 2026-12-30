@@ -6,7 +6,7 @@ import {
   completedCounts,
   completedDay,
   completedGroupLabel,
-  completedTasks,
+  completedItems,
   openLooseTasks,
 } from "@/lib/domain/completed";
 import { addDaysToDateString } from "@/lib/domain/dates";
@@ -40,7 +40,8 @@ function groupBy(rows: Group["rows"], labelOf: (date: string | null) => string) 
 }
 
 export function TasksWorkspace() {
-  const { loading, error, tasks, profile, todayStr } = useClarity();
+  const { loading, error, tasks, milestones, goals, profile, todayStr } =
+    useClarity();
   const [tab, setTab] = React.useState<"todo" | "completed">("todo");
   const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
@@ -54,7 +55,7 @@ export function TasksWorkspace() {
 
   const tomorrowStr = addDaysToDateString(todayStr, 1);
   const open = openLooseTasks(tasks);
-  const done = completedTasks(tasks).map((task) => ({
+  const done = completedItems(tasks, milestones, goals).map((task) => ({
     task,
     date: completedDay(task, profile?.timezone),
   }));

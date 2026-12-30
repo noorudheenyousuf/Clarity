@@ -16,7 +16,7 @@ import { FocusHeader } from "@/components/features/focus-header";
 import { BidiText } from "@/components/ui/bidi-text";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { InboxItem } from "@/types";
 
@@ -254,19 +254,15 @@ export function IdeasWorkspace() {
 
             {convertKind === "Task" && (
               <div className="space-y-1.5">
-                <label
-                  htmlFor="convert-idea-date"
-                  className="block text-[13px] text-muted-foreground"
-                >
+                <span className="block text-[13px] text-muted-foreground">
                   Date (optional)
-                </label>
-                <Input
+                </span>
+                <DateField
                   id="convert-idea-date"
-                  type="date"
-                  dir="ltr"
+                  label="Date"
                   value={convertDate}
-                  onChange={(e) => setConvertDate(e.target.value)}
-                  className="h-12 rounded-2xl"
+                  todayStr={todayStr}
+                  onChange={setConvertDate}
                 />
               </div>
             )}

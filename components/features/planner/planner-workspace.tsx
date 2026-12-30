@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils/cn";
 import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { CompletedSection } from "@/components/features/completed-section";
-import { MonthPickerSheet } from "@/components/features/planner/month-picker-sheet";
+import { MonthPickerSheet } from "@/components/ui/month-picker-sheet";
 import { FocusHeader } from "@/components/features/focus-header";
 import { TaskRow } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";

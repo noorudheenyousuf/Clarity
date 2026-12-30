@@ -13,8 +13,10 @@ interface MonthPickerSheetProps {
   selectedDate: string;
   todayStr: string;
   /** Days that have tasks, marked with a dot. */
-  markedDates: ReadonlySet<string>;
+  markedDates?: ReadonlySet<string>;
   onSelect: (date: string) => void;
+  /** Shows a "Clear date" button when given. */
+  onClear?: () => void;
 }
 
 const toDate = (value: string) => new Date(`${value}T00:00:00`);
@@ -26,12 +28,13 @@ export function MonthPickerSheet({
   todayStr,
   markedDates,
   onSelect,
+  onClear,
 }: MonthPickerSheetProps) {
-  const [anchor, setAnchor] = React.useState(selectedDate);
+  const [anchor, setAnchor] = React.useState(selectedDate || todayStr);
 
   React.useEffect(() => {
-    if (open) setAnchor(selectedDate);
-  }, [open, selectedDate]);
+    if (open) setAnchor(selectedDate || todayStr);
+  }, [open, selectedDate, todayStr]);
 
   const month = anchor.slice(0, 7);
   const step = (direction: "prev" | "next") =>
@@ -96,12 +99,25 @@ export function MonthPickerSheet({
             <i
               className={cn(
                 "h-1 w-1 rounded-full",
-                markedDates.has(date) ? "bg-[#8FA9F5]" : "bg-transparent"
+                markedDates?.has(date) ? "bg-[#8FA9F5]" : "bg-transparent"
               )}
             />
           </button>
         ))}
       </div>
+
+      {onClear && (
+        <button
+          type="button"
+          onClick={() => {
+            onClear();
+            onClose();
+          }}
+          className="mt-3 min-h-[46px] w-full rounded-2xl bg-danger/10 text-sm font-semibold text-danger"
+        >
+          Clear date
+        </button>
+      )}
     </BottomSheetDialog>
   );
 }

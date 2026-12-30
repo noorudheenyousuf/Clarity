@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils/cn";
 import { useClarity } from "@/components/features/clarity-provider";
 import { BottomSheetDialog } from "@/components/ui/bottom-sheet-dialog";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { PlainTextInput } from "@/components/ui/plain-text-input";
 import type { Task } from "@/types";
@@ -32,8 +33,14 @@ export function FocusTaskSheet({
   task,
   defaultDate = null,
 }: FocusTaskSheetProps) {
-  const { cardColors, setCardColor, createTask, updateTask, deleteTask } =
-    useClarity();
+  const {
+    cardColors,
+    setCardColor,
+    createTask,
+    updateTask,
+    deleteTask,
+    todayStr,
+  } = useClarity();
 
   const isEditing = Boolean(task);
   const [title, setTitle] = React.useState("");
@@ -140,19 +147,19 @@ export function FocusTaskSheet({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label
-              htmlFor="focus-task-date"
-              className="block text-[13px] font-medium text-muted-foreground"
-            >
+            <span className="block text-[13px] font-medium text-muted-foreground">
               Date
-            </label>
-            <Input
+            </span>
+            <DateField
               id="focus-task-date"
-              type="date"
-              dir="ltr"
+              label="Date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-12 rounded-2xl"
+              todayStr={todayStr}
+              onChange={(value) => {
+                setDate(value);
+                // A time without a day means nothing.
+                if (!value) setTime("");
+              }}
             />
           </div>
 

@@ -5,6 +5,9 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 
+/** Open sheets, newest last, so Escape closes only the one on top. */
+const openSheets: symbol[] = [];
+
 interface BottomSheetDialogProps {
   open: boolean;
   onClose: () => void;
@@ -32,11 +35,21 @@ export function BottomSheetDialog({
   const [viewportStyle, setViewportStyle] =
     React.useState<React.CSSProperties>({});
 
+  const sheetId = React.useRef(Symbol("sheet"));
+  React.useEffect(() => {
+    if (!open) return;
+    const id = sheetId.current;
+    openSheets.push(id);
+    return () => {
+      openSheets.splice(openSheets.indexOf(id), 1);
+    };
+  }, [open]);
+
   React.useEffect(() => {
     if (!open) return;
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && openSheets.at(-1) === sheetId.current) {
         onClose();
       }
     }

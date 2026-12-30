@@ -190,7 +190,11 @@ export function IdeasWorkspace() {
                   <span className="flex">
                     <button
                       type="button"
-                      onClick={() => void deleteInboxItem(idea.id)}
+                      onClick={() => {
+                        if (window.confirm("Delete this idea? This cannot be undone.")) {
+                          void deleteInboxItem(idea.id);
+                        }
+                      }}
                       aria-label="Delete idea"
                       className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-danger"
                     >

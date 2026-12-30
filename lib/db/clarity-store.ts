@@ -527,27 +527,21 @@ export async function archiveTaskRecord(
   return next;
 }
 
-export async function softDeleteTaskRecord(
+export async function deleteTaskRecord(
   taskId: string,
   current: ClaritySnapshot
 ): Promise<ClaritySnapshot> {
-  const ts = nowIso();
   const supabase = createSupabaseBrowserClient();
 
   if (current.storageMode === "supabase" && supabase) {
-    const { error } = await supabase
-      .from("tasks")
-      .update({ deleted_at: ts, updated_at: ts })
-      .eq("id", taskId);
-
+    const { error } = await supabase.from("tasks").delete().eq("id", taskId);
     if (error) throw new Error(error.message);
   }
 
   const next: ClaritySnapshot = {
     ...current,
-    tasks: current.tasks.map((t) =>
-      t.id === taskId ? { ...t, deleted_at: ts, updated_at: ts } : t
-    ),
+    tasks: current.tasks.filter((t) => t.id !== taskId),
+    reschedules: current.reschedules.filter((r) => r.task_id !== taskId),
   };
   if (current.storageMode === "local") {
     writeLocalSnapshot(next);

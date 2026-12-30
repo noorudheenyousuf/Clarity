@@ -94,6 +94,7 @@ export function FocusTaskSheet({
 
   async function handleDelete() {
     if (!task) return;
+    if (!window.confirm("Delete this task? This cannot be undone.")) return;
     setSubmitting(true);
     try {
       await deleteTask(task.id);

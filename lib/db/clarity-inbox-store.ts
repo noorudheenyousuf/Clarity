@@ -141,26 +141,23 @@ export async function markInboxItemConvertedRecord(
   return next;
 }
 
-export async function softDeleteInboxItemRecord(
+export async function deleteInboxItemRecord(
   itemId: string,
   current: ClaritySnapshot
 ): Promise<ClaritySnapshot> {
-  const ts = nowIso();
   const supabase = createSupabaseBrowserClient();
 
   if (current.storageMode === "supabase" && supabase) {
     const { error } = await supabase
       .from("inbox_items")
-      .update({ deleted_at: ts, updated_at: ts })
+      .delete()
       .eq("id", itemId);
     if (error) throw new Error(error.message);
   }
 
   const next: ClaritySnapshot = {
     ...current,
-    inboxItems: current.inboxItems.map((i) =>
-      i.id === itemId ? { ...i, deleted_at: ts, updated_at: ts } : i
-    ),
+    inboxItems: current.inboxItems.filter((i) => i.id !== itemId),
   };
   if (current.storageMode === "local") writeLocalSnapshot(next);
   return next;

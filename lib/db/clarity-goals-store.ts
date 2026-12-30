@@ -121,27 +121,30 @@ export async function archiveOrDeleteGoalRecord(
       .update({ goal_id: null, milestone_id: null, updated_at: ts })
       .eq("goal_id", goalId);
 
-    const goalPatch =
+    const goals = supabase.from("goals");
+    const { error } = await (
       mode === "archive"
-        ? { status: "archived", updated_at: ts }
-        : { deleted_at: ts, updated_at: ts };
-
-    const { error } = await supabase
-      .from("goals")
-      .update(goalPatch)
-      .eq("id", goalId);
+        ? goals.update({ status: "archived", updated_at: ts })
+        : goals.delete()
+    ).eq("id", goalId);
 
     if (error) throw new Error(error.message);
   }
 
   const next: ClaritySnapshot = {
     ...current,
-    goals: current.goals.map((g) => {
-      if (g.id !== goalId) return g;
-      return mode === "archive"
-        ? { ...g, status: "archived", updated_at: ts }
-        : { ...g, deleted_at: ts, updated_at: ts };
-    }),
+    goals:
+      mode === "delete"
+        ? current.goals.filter((g) => g.id !== goalId)
+        : current.goals.map((g) =>
+            g.id === goalId
+              ? { ...g, status: "archived", updated_at: ts }
+              : g
+          ),
+    milestones:
+      mode === "delete"
+        ? current.milestones.filter((m) => m.goal_id !== goalId)
+        : current.milestones,
     tasks: current.tasks.map((t) =>
       t.goal_id === goalId
         ? { ...t, goal_id: null, milestone_id: null, updated_at: ts }
@@ -341,7 +344,7 @@ export async function reorderMilestoneRecord(
 /**
  * Rule 5: Deleting a Milestone NEVER deletes tasks; it only unlinks milestone_id = null.
  */
-export async function softDeleteMilestoneRecord(
+export async function deleteMilestoneRecord(
   milestoneId: string,
   current: ClaritySnapshot
 ): Promise<ClaritySnapshot> {
@@ -349,23 +352,17 @@ export async function softDeleteMilestoneRecord(
   const supabase = createSupabaseBrowserClient();
 
   if (current.storageMode === "supabase" && supabase) {
-    await supabase
-      .from("tasks")
-      .update({ milestone_id: null, updated_at: ts })
-      .eq("milestone_id", milestoneId);
-
+    // The database unlinks the topic's tasks (ON DELETE SET NULL).
     const { error } = await supabase
       .from("milestones")
-      .update({ deleted_at: ts, updated_at: ts })
+      .delete()
       .eq("id", milestoneId);
     if (error) throw new Error(error.message);
   }
 
   const next: ClaritySnapshot = {
     ...current,
-    milestones: current.milestones.map((m) =>
-      m.id === milestoneId ? { ...m, deleted_at: ts, updated_at: ts } : m
-    ),
+    milestones: current.milestones.filter((m) => m.id !== milestoneId),
     tasks: current.tasks.map((t) =>
       t.milestone_id === milestoneId
         ? { ...t, milestone_id: null, updated_at: ts }

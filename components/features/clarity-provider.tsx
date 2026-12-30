@@ -7,7 +7,7 @@ import {
   loadClaritySnapshot,
   rescheduleTaskRecord,
   saveGoalOrderRecord,
-  softDeleteTaskRecord,
+  deleteTaskRecord,
   toggleTaskCompleteRecord,
   updateTaskRecord,
   type ClaritySnapshot,
@@ -20,7 +20,7 @@ import {
   linkTaskToGoalRecord,
   reorderMilestoneRecord,
   softDeleteCategoryRecord,
-  softDeleteMilestoneRecord,
+  deleteMilestoneRecord,
   toggleMilestoneCompleteRecord,
   updateGoalRecord,
   updateMilestoneRecord,
@@ -28,7 +28,7 @@ import {
 import {
   createInboxItemRecord,
   markInboxItemConvertedRecord,
-  softDeleteInboxItemRecord,
+  deleteInboxItemRecord,
   toggleArchiveInboxItemRecord,
   updateInboxItemRecord,
 } from "@/lib/db/clarity-inbox-store";
@@ -259,7 +259,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     async (taskId: string) => {
       const current = snapshotRef.current;
       if (!current) return;
-      commitSnapshot(await softDeleteTaskRecord(taskId, current));
+      commitSnapshot(await deleteTaskRecord(taskId, current));
     },
     [commitSnapshot]
   );
@@ -365,7 +365,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     async (milestoneId: string) => {
       const current = snapshotRef.current;
       if (!current) return;
-      commitSnapshot(await softDeleteMilestoneRecord(milestoneId, current));
+      commitSnapshot(await deleteMilestoneRecord(milestoneId, current));
     },
     [commitSnapshot]
   );
@@ -447,7 +447,7 @@ export function ClarityProvider({ children }: { children: React.ReactNode }) {
     async (itemId: string) => {
       const current = snapshotRef.current;
       if (!current) return;
-      commitSnapshot(await softDeleteInboxItemRecord(itemId, current));
+      commitSnapshot(await deleteInboxItemRecord(itemId, current));
     },
     [commitSnapshot]
   );

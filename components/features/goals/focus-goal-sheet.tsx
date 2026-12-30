@@ -116,6 +116,14 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
 
   function removeDraft(index: number) {
     const item = drafts[index];
+    if (
+      item?.existingId &&
+      !window.confirm(
+        "Delete this topic? Once you save, this cannot be undone."
+      )
+    ) {
+      return;
+    }
     if (item?.existingId) {
       setRemovedIds((prev) => [...prev, item.existingId!]);
     }
@@ -181,6 +189,13 @@ export function FocusGoalSheet({ open, onClose, goal }: FocusGoalSheetProps) {
 
   async function handleDeleteGoal() {
     if (!goal) return;
+    if (
+      !window.confirm(
+        "Delete this goal and its topics? This cannot be undone."
+      )
+    ) {
+      return;
+    }
     setSubmitting(true);
     try {
       await deleteGoal(goal.id);

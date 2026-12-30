@@ -8,7 +8,7 @@ import { useClarity } from "@/components/features/clarity-provider";
 import { BidiText } from "@/components/ui/bidi-text";
 import type { Task } from "@/types";
 
-export function formatTime(time: string): string {
+function formatTime(time: string): string {
   const [hh, mm] = time.split(":").map(Number);
   if (hh === undefined || mm === undefined || Number.isNaN(hh + mm)) return time;
   return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh >= 12 ? "PM" : "AM"}`;
@@ -36,8 +36,8 @@ export function TaskRow({ task, onOpen, edge = false }: TaskRowProps) {
   const done = task.status === "completed";
   const goalTitle = goals.find((g) => g.id === task.goal_id)?.title;
   const meta = [
-    !edge && task.scheduled_time ? formatTime(task.scheduled_time) : null,
-    goalTitle ?? (task.scheduled_time ? null : "Anytime"),
+    task.scheduled_time ? formatTime(task.scheduled_time) : null,
+    goalTitle ?? (edge || task.scheduled_time ? null : "Anytime"),
   ]
     .filter(Boolean)
     .join(" · ");

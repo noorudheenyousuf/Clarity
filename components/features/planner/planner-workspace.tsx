@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils/cn";
 import { useAddAction } from "@/components/features/add-action";
 import { useClarity } from "@/components/features/clarity-provider";
 import { FocusHeader } from "@/components/features/focus-header";
-import { TaskRow, formatTime, useTaskAccent } from "@/components/features/task-row";
+import { TaskRow, useTaskAccent } from "@/components/features/task-row";
 import { FocusTaskSheet } from "@/components/features/tasks/focus-task-sheet";
 import { BidiText } from "@/components/ui/bidi-text";
 import type { Task } from "@/types";
@@ -232,14 +232,7 @@ export function PlannerWorkspace() {
           ) : (
             <div className="space-y-2.5">
               {selectedDayTasks.map((task) => (
-                <div key={task.id} className="flex items-center gap-2.5">
-                  <span className="w-14 shrink-0 text-[11.5px] font-semibold text-muted-foreground">
-                    {task.scheduled_time
-                      ? formatTime(task.scheduled_time)
-                      : "Anytime"}
-                  </span>
-                  <TaskRow task={task} onOpen={openTask} edge />
-                </div>
+                <TaskRow key={task.id} task={task} onOpen={openTask} edge />
               ))}
             </div>
           )}

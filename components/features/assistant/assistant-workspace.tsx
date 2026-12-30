@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { Mic, Send, Square, Trash2, Volume2, X } from "lucide-react";
+import { ArrowUp, Mic, Square, Trash2, Volume2, X } from "lucide-react";
 import {
   ASSISTANT_NAME,
   type AssistantReply,
@@ -50,6 +50,7 @@ export function AssistantWorkspace() {
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [writing, setWriting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
@@ -121,7 +122,43 @@ export function AssistantWorkspace() {
       .slice(0, 12_000);
   }
 
-  async function send(input: { message?: string; audio?: string }) {
+  async function ask<T>(body: object): Promise<T> {
+    const res = await fetch("/api/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ today: todayStr, ...body }),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | (T & { error?: string })
+      | null;
+    if (!res.ok || !data) {
+      throw new Error(
+        data?.error ?? `Something went wrong (HTTP ${res.status}).`
+      );
+    }
+    return data;
+  }
+
+  /** Puts what was said into the message box, to be checked and sent. */
+  async function writeOut(audio: string) {
+    setWriting(true);
+    setError(null);
+    try {
+      const { text } = await ask<{ text: string }>({
+        audio,
+        context: "",
+        history: [],
+      });
+      if (!text) throw new Error("Nothing was heard. Please try again.");
+      setDraft((prev) => (prev ? `${prev} ${text}` : text));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Please retry.");
+    } finally {
+      setWriting(false);
+    }
+  }
+
+  async function send(message: string) {
     if (busy || loading) return;
     setBusy(true);
     setError(null);
@@ -129,37 +166,17 @@ export function AssistantWorkspace() {
       .slice(-20)
       .map(({ role, text }) => ({ role, text: text.slice(0, 4000) }));
     const id = crypto.randomUUID();
-    update((prev) => [
-      ...prev,
-      { id, role: "user", text: input.message ?? "🎤 …" },
-    ]);
+    update((prev) => [...prev, { id, role: "user", text: message }]);
     setDraft("");
     try {
-      const res = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...input,
-          today: todayStr,
-          name,
-          context: context(),
-          history,
-        }),
+      const data = await ask<AssistantReply>({
+        message,
+        name,
+        context: context(),
+        history,
       });
-      const data = (await res.json().catch(() => null)) as
-        | (AssistantReply & { error?: string })
-        | null;
-      if (!res.ok || !data?.reply) {
-        throw new Error(
-          data?.error ?? `Something went wrong (HTTP ${res.status}).`
-        );
-      }
       update((prev) => [
-        ...prev.map((m) =>
-          m.id === id && input.audio
-            ? { ...m, text: `🎤 ${data.heard ?? "Voice message"}` }
-            : m
-        ),
+        ...prev,
         {
           id: crypto.randomUUID(),
           role: "assistant",
@@ -170,7 +187,7 @@ export function AssistantWorkspace() {
     } catch (err) {
       // Take the unanswered message back so it can be sent again.
       update((prev) => prev.filter((m) => m.id !== id));
-      if (input.message) setDraft(input.message);
+      setDraft(message);
       setError(err instanceof Error ? err.message : "Please retry.");
     } finally {
       setBusy(false);
@@ -178,7 +195,7 @@ export function AssistantWorkspace() {
   }
 
   const { recording, toggle } = useRecorder(
-    (audio) => void send({ audio }),
+    (audio) => void writeOut(audio),
     setError
   );
 
@@ -209,7 +226,7 @@ export function AssistantWorkspace() {
   }
 
   const submit = () => {
-    if (draft.trim()) void send({ message: draft.trim() });
+    if (draft.trim()) void send(draft.trim());
   };
   const round =
     "focus-card flex h-11 w-11 shrink-0 items-center justify-center";
@@ -356,7 +373,7 @@ export function AssistantWorkspace() {
               key={s}
               type="button"
               disabled={busy}
-              onClick={() => void send({ message: s })}
+              onClick={() => void send(s)}
               className="focus-card shrink-0 px-3.5 py-2 text-xs font-semibold text-primary"
             >
               {s}
@@ -366,21 +383,27 @@ export function AssistantWorkspace() {
         <div className="focus-card flex items-end gap-2 py-2 pr-2 pl-4">
           <PlainTextInput
             aria-label="Message"
-            placeholder={recording ? "Listening… tap ■ to send" : "Message…"}
+            placeholder={
+              recording
+                ? "Listening… tap ■ when done"
+                : writing
+                  ? "Writing what you said…"
+                  : "Message…"
+            }
             value={draft}
             onChange={setDraft}
             onEnter={submit}
             maxLength={4000}
-            className="min-h-[44px] flex-1 py-3 text-sm focus-visible:!outline-none"
+            className="max-h-32 min-h-[44px] flex-1 overflow-y-auto py-3 text-sm break-words whitespace-pre-wrap focus-visible:!outline-none"
           />
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || writing}
             aria-label={
               draft.trim()
                 ? "Send"
                 : recording
-                  ? "Stop and send"
+                  ? "Stop recording"
                   : "Record voice message"
             }
             onClick={draft.trim() && !recording ? submit : toggle}
@@ -392,7 +415,7 @@ export function AssistantWorkspace() {
             {recording ? (
               <Square className="h-4 w-4" />
             ) : draft.trim() ? (
-              <Send className="h-4 w-4" />
+              <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
             ) : (
               <Mic className="h-5 w-5" />
             )}

@@ -22,7 +22,6 @@ describe("assistant", () => {
   it("falls back to plain text", () => {
     expect(parseReply("hello")).toEqual({
       reply: "hello",
-      heard: null,
       tasks: [],
     });
   });

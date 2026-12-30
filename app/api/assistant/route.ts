@@ -5,6 +5,7 @@ import {
   parseReply,
   REPLY_SCHEMA,
   systemPrompt,
+  TRANSCRIBE_PROMPT,
 } from "@/lib/domain/assistant";
 
 export const maxDuration = 60;
@@ -50,28 +51,33 @@ async function answer(request: Request) {
   }
   const { history, message, audio } = parsed.data;
 
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: systemPrompt(parsed.data) }] },
-    contents: [
-      ...history.map((m) => ({
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: m.text }],
-      })),
-      {
-        role: "user",
-        parts: [
-          ...(message ? [{ text: message }] : []),
-          ...(audio
-            ? [{ inlineData: { mimeType: "audio/wav", data: audio } }]
-            : []),
-        ],
-      },
-    ],
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: REPLY_SCHEMA,
-    },
-  });
+  // A recording is only written out; the text is sent as a message afterwards.
+  const body = JSON.stringify(
+    audio
+      ? {
+          systemInstruction: { parts: [{ text: TRANSCRIBE_PROMPT }] },
+          contents: [
+            {
+              role: "user",
+              parts: [{ inlineData: { mimeType: "audio/wav", data: audio } }],
+            },
+          ],
+        }
+      : {
+          systemInstruction: { parts: [{ text: systemPrompt(parsed.data) }] },
+          contents: [
+            ...history.map((m) => ({
+              role: m.role === "user" ? "user" : "model",
+              parts: [{ text: m.text }],
+            })),
+            { role: "user", parts: [{ text: message }] },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: REPLY_SCHEMA,
+          },
+        }
+  );
 
   let status = 0;
   let detail = "no response";
@@ -103,6 +109,7 @@ async function answer(request: Request) {
         .filter((p: { thought?: boolean }) => !p.thought)
         .map((p: { text?: string }) => p.text ?? "")
         .join("");
+      if (audio) return NextResponse.json({ text: text.trim() });
       const reply = parseReply(text);
       if (!reply.reply) return fail("No answer came back. Please try again.", 502);
       return NextResponse.json(reply);
